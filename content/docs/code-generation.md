@@ -97,11 +97,12 @@ can be in that register, with no move, as
 output can be in the register that its value goes to, as
 [Outputs](/docs/assembly/#outputs) of Assembly gives.
 
-In a function without a `bl`, the home of parameter N is its argument
-register `xN` when no code that can run after a change of `xN` reads the
-parameter. Such a home needs no move and no saved register. A value or a
+The home of parameter N is its argument register `xN` when no code that
+can run after a change of `xN` reads the parameter. Such a home needs no
+move and no saved register. A `bl` changes `x0` to `x17`. A value or a
 move that the code puts in `x0` to `x7` changes the register, such as the
-value of `return` or the move of an `asm` input to its `in xN` register.
+value of `return`, the move of an argument of a call, or the move of an
+`asm` input to its `in xN` register.
 A `scratch` operand of an `asm` block there, and an `in xN` input that a
 post-index form moves, change it before the block reads its inputs. The
 lines of a block read an input in the home of a parameter after the
@@ -130,10 +131,61 @@ fn least(a: u64, b: u64) -> u64 {
 to `x0` in the second block does not change `a` on the path of the first
 block. A path in a loop goes on to the next pass, so a change in the loop
 counts for each read in the loop. A parameter that code can read after a
-change moves first to a home in another register or on the stack. A `bl`
-changes `x0` to `x17`, so each parameter of a function with a `bl` moves
-to such a home. A call of a naked function is a `b`, which does not come
-back, so it is not such a call.
+change moves first to a home in another register or on the stack, one
+time, at the start of the function. A call of a naked function is a `b`,
+which does not come back, so it is no change.
+
+A parameter with such a home is also in `xN` until a word changes `xN`.
+While no change of `xN` can come before a word, a value of the parameter
+that goes to `xN` is there already, and makes no move: argument N of a
+call, or for parameter 0 the value of `return`.
+
+```wyst
+var total: u64 = 0
+
+fn add(a: u64, b: u64) {
+  total += a + b
+}
+
+fn once(a: u64, b: u64) {
+  add(a, b)
+}
+
+fn twice(a: u64, b: u64) {
+  add(a, b)
+  add(b, a)
+}
+```
+
+```text
+once:
+4008002c: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080030: 910003fd  mov   x29, sp
+40080034: 9400000f  bl    0x40080070
+40080038: a8c17bfd  ldp   x29, x30, [sp], #16
+4008003c: d65f03c0  ret
+
+twice:
+40080040: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080044: 910003fd  mov   x29, sp
+40080048: a9bf53f3  stp   x19, x20, [sp, #-16]!
+4008004c: aa0003f3  mov   x19, x0
+40080050: aa0103f4  mov   x20, x1
+40080054: 94000007  bl    0x40080070
+40080058: aa1403e0  mov   x0, x20
+4008005c: aa1303e1  mov   x1, x19
+40080060: 94000004  bl    0x40080070
+40080064: a8c153f3  ldp   x19, x20, [sp], #16
+40080068: a8c17bfd  ldp   x29, x30, [sp], #16
+4008006c: d65f03c0  ret
+```
+
+`once` reads no parameter after its `bl`, and `add` takes each one in its
+register, so `once` moves and saves no register but `x29` and `x30`.
+`twice` reads `a` and `b` after the first `bl`, so each moves to its home
+one time. The first call takes them in `x0` and `x1`, with no move back.
+A call in a loop moves such a parameter back in each pass, because each
+pass after the first one comes after a `bl`.
 
 A naked function has no frame, so the home of its parameter N is `xN`. A
 call in it takes these parameters in order, so each argument is already in
@@ -258,12 +310,12 @@ fn release(domain: u64, thread: @Thread) {
 }
 ```
 
-With `domain` in `x19` and `thread` in `x20`, the arguments of `free` in
-`release` are:
+`release` reads no parameter after its `bl`, so `domain` stays in `x0`
+and `thread` in `x1`, and the arguments of `free` in `release` are one
+word:
 
 ```text
-mov   x0, x19
-ldr   x1, [x20]
+ldr   x1, [x1]
 ```
 
 This is also the code of `free(domain, { ADDRESS = load(@thread.stack) })`.
