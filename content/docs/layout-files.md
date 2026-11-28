@@ -102,8 +102,11 @@ of a module `drivers`.
 has no code of its own, but it has the section of its module, as the line
 gives, and the EL of that section, as
 [Assembly](/docs/assembly/#asm-blocks) gives. The kernel puts the code of
-its EL0 modules in `.el0` in this way, with one line for each topic but
-`kernel`, so that its page tables let EL0 execute only these pages.
+its EL0 modules in `.el0` in this way. A kernel layout has one line for
+each topic whose modules its build reads, but `kernel`, so that the page
+tables let EL0 execute only these pages. Only the layout of a check image
+has `functions checks in .el0`: the build of a product image reads no
+module of `checks`, and a line that matches no module is an error.
 
 ```wyst drivers/serial/uart.wyst
 pub fn start() -> never {
@@ -245,9 +248,15 @@ main.wyst:9:8: error: `main._start` of `.text` calls `drivers.serial.uart.start`
 `symbol n: u64 = @m.f` gives `n` the address of the code of function `f`
 of module `m`. Each part of `m.f` is a name, as in an import. Thus the
 layout can select a function that no source names: two layouts can build
-two images from one root file, each with its own first function. The
-kernel layout has `symbol __root: u64 = @system.root.start`, the entry of
-its first domain, and no module of the kernel imports `system.root`.
+two images from one root file, each with its own first function. Each
+target of the kernel has two images, each with its layout: the product
+image, and the check image, whose root domain runs the checks of the
+kernel and then ends the run. Each kernel layout gives `__root` the entry
+of the root domain of its image: the layout of a product image has
+`symbol __root: u64 = @system.root.start`, and the layout of a check
+image has `symbol __root: u64 = @system.check.start`. No module of the
+build imports the module of that entry, so only the line `symbol` makes
+the build read it.
 
 - The build reads module `m`, as it reads the module of the entry, and
   each module that `m` imports. No module has to import `m`.
