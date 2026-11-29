@@ -72,7 +72,7 @@ fn init() {
 | `x19` to `x28` | Homes of locals, loop values, and values that wait while a call runs, which a callee saves. |
 | `x29`, `x30` | The frame pointer and the return address. |
 
-Each local has a home. In a function without a call, the homes can take
+Each local has a home. In a function without a `bl`, the homes can take
 the scratch registers above the deepest expression and above the operands
 of its `asm` blocks. An `asm` block with a line that can go to an
 exception handler, such as `svc` or `hvc`, can change each scratch
@@ -89,8 +89,194 @@ on constants and layout symbols with an integer value, a string literal,
 or a local does not wait, because no call changes it: the code computes it
 after the call. No scratch register holds a value while the code computes
 an argument or a value that waits, so each starts at depth 0. An `asm`
-block is a call for this rule, because its inputs are in the scratch
+block is a call for this rule, because it puts its inputs in the scratch
 registers from `x9`, and an `svc` or an `hvc` can change `x0` to `x17`.
+An input without `in` whose value is a local with a home in a register
+can be in that register, with no move, as
+[Registers](/docs/assembly/#registers) of Assembly gives, and a `u64`
+output can be in the register that its value goes to, as
+[Outputs](/docs/assembly/#outputs) of Assembly gives.
+
+The home of parameter N is its argument register `xN` when no code that
+can run after a change of `xN` reads the parameter. Such a home needs no
+move and no saved register. A `bl` changes `x0` to `x17`. A value or a
+move that the code puts in `x0` to `x7` changes the register, such as the
+value of `return`, the move of an argument of a call, or the move of an
+`asm` input to its `in xN` register.
+A `scratch` operand of an `asm` block there, and an `in xN` input that a
+post-index form moves, change it before the block reads its inputs. The
+lines of a block read an input in the home of a parameter after the
+moves of the other inputs. The output of a block in `xN` changes it after
+these reads, because no line after the line that first writes the output
+reads an operand in `xN`. A line that can go to an exception handler,
+such as `svc`, changes `x0` to `x17`. A move to the same register is no
+change. A change counts for each
+read on a path from it, and the blocks of an `if` are different paths:
+
+```wyst
+fn least(a: u64, b: u64) -> u64 {
+  return if a < b { a } else { b }
+}
+```
+
+```text
+40080108: eb01001f  cmp   x0, x1
+4008010c: 54000042  b.hs  0x40080114
+40080110: 14000002  b     0x40080118
+40080114: aa0103e0  mov   x0, x1
+40080118: d65f03c0  ret
+```
+
+`a` stays in `x0`, so the first block needs no move, and the move of `b`
+to `x0` in the second block does not change `a` on the path of the first
+block. A path in a loop goes on to the next pass, so a change in the loop
+counts for each read in the loop. A parameter that code can read after a
+change moves first to a home in another register or on the stack, one
+time, at the start of the function. A call of a naked function is a `b`,
+which does not come back, so it is no change.
+
+A parameter with such a home is also in `xN` until a word changes `xN`.
+While no change of `xN` can come before a word, a value of the parameter
+that goes to `xN` is there already, and makes no move: argument N of a
+call, or for parameter 0 the value of `return`.
+
+```wyst
+var total: u64 = 0
+
+fn add(a: u64, b: u64) {
+  total += a + b
+}
+
+fn once(a: u64, b: u64) {
+  add(a, b)
+}
+
+fn twice(a: u64, b: u64) {
+  add(a, b)
+  add(b, a)
+}
+```
+
+```text
+once:
+4008002c: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080030: 910003fd  mov   x29, sp
+40080034: 9400000f  bl    0x40080070
+40080038: a8c17bfd  ldp   x29, x30, [sp], #16
+4008003c: d65f03c0  ret
+
+twice:
+40080040: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080044: 910003fd  mov   x29, sp
+40080048: a9bf53f3  stp   x19, x20, [sp, #-16]!
+4008004c: aa0003f3  mov   x19, x0
+40080050: aa0103f4  mov   x20, x1
+40080054: 94000007  bl    0x40080070
+40080058: aa1403e0  mov   x0, x20
+4008005c: aa1303e1  mov   x1, x19
+40080060: 94000004  bl    0x40080070
+40080064: a8c153f3  ldp   x19, x20, [sp], #16
+40080068: a8c17bfd  ldp   x29, x30, [sp], #16
+4008006c: d65f03c0  ret
+```
+
+`once` reads no parameter after its `bl`, and `add` takes each one in its
+register, so `once` moves and saves no register but `x29` and `x30`.
+`twice` reads `a` and `b` after the first `bl`, so each moves to its home
+one time. The first call takes them in `x0` and `x1`, with no move back.
+A call in a loop moves such a parameter back in each pass, because each
+pass after the first one comes after a `bl`.
+
+A `const` whose value is a local shares the home of that local when no
+code changes either of them. Such a `const` makes no code and takes no
+register. The value is a local, or a `widen` or a `bitcast` of it that
+makes no code: `widen` of a `u32` to a `u64`, or `bitcast` of a `u64` to
+an `i64`, to an address, or to a `#[bits]` struct. The register of a `uN`
+value has no set bit above bit N - 1, and that of an `iN` value has a
+copy of bit N - 1 in each bit above it, so the wider value has the same
+register. A cast that makes code is another value, with its own home:
+`widen` of a field of a `#[bits]` struct, `truncate` to a type with fewer
+bits, and `bitcast` of a `u32` to an `i32`. An assignment changes a
+`var`, so a `var` shares no home, and a `const` whose value is a `var`
+has its own home. A cast of a cast and two casts of one value are in one
+home. When the value is a parameter, each read of the `const` is a read
+of the parameter:
+
+```wyst
+#[bits]
+struct Size: u64 {
+  WIDTH:  u32 at 0..=31
+  HEIGHT: u32 at 32..=63
+}
+
+var total: u64 = 0
+
+fn add(value: u64) {
+  total += value
+}
+
+fn typed(whole: u64) {
+  const size: Size = bitcast(whole)
+  add(widen(size.WIDTH))
+}
+
+fn kept(whole: u64) -> Size {
+  const size: Size = bitcast(whole)
+
+  add(1)
+
+  return size
+}
+
+fn largest() -> Size {
+  const size = asm -> result: Option<u64> {
+    svc #1
+  } else { trap() }
+  return bitcast(size)
+}
+```
+
+```text
+typed:
+40080038: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+4008003c: 910003fd  mov   x29, sp
+40080040: d3407c00  ubfx  x0, x0, #0, #32
+40080044: 9400000d  bl    0x40080078
+40080048: a8c17bfd  ldp   x29, x30, [sp], #16
+4008004c: d65f03c0  ret
+
+kept:
+40080050: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080054: 910003fd  mov   x29, sp
+40080058: a9bf7ff3  stp   x19, xzr, [sp, #-16]!
+4008005c: aa0003f3  mov   x19, x0
+40080060: d2800020  mov   x0, #0x1
+40080064: 94000005  bl    0x40080078
+40080068: aa1303e0  mov   x0, x19
+4008006c: a8c17ff3  ldp   x19, xzr, [sp], #16
+40080070: a8c17bfd  ldp   x29, x30, [sp], #16
+40080074: d65f03c0  ret
+
+largest:
+40080090: d4000021  svc   #0x1
+40080094: b5000040  cbnz  x0, 0x4008009c
+40080098: d4200000  brk   #0
+4008009c: aa0103e0  mov   x0, x1
+400800a0: d65f03c0  ret
+```
+
+In `typed`, `size` is in `x0` with `whole`, so the `ubfx` reads `x0`.
+`kept` reads `size` after its `bl`, so `whole` moves to `x19` one time,
+and `size` is there.
+
+The value of `const size = asm … else { … }`, with an `asm` block that
+gives an `Option<u64>`, is in `x1` after the block. `x1` is the home of
+the local, with no move and no saved register, when no code that can run
+after a change of `x1` after the block reads the local, as for a
+parameter in its argument register. This applies in a function that has
+one such statement, has no parameter in `x1`, and is not inline. Else the
+local has a home in another register or on the stack. Thus `largest` is
+five instructions.
 
 A naked function has no frame, so the home of its parameter N is `xN`. A
 call in it takes these parameters in order, so each argument is already in
@@ -104,7 +290,7 @@ An operation on a `uN` value with N below 64 clears the bits above N after
 ## Frames
 
 A function that is not naked starts with this code, then moves each
-parameter to its home:
+parameter that is not in its argument register to its home:
 
 ```text
 stp x29, x30, [sp, #-16]!
@@ -123,18 +309,18 @@ Two kinds of function save no registers:
 
 - A function that returns `never`. Control does not come back to its
   caller. Its prologue is only the `sub`.
-- A function without a call and without homes in `x19` to `x28` or on the
-  stack. It has no prologue, and its epilogue is `ret`.
+- A function without a `bl` and without homes in `x19` to `x28` or on the
+  stack. It has no prologue, and its epilogue is `ret`. A parameter in its
+  argument register is no such home, so a function whose `svc` comes after
+  its last read of a parameter can save no register.
 
 An inline function runs in the frame of its caller. A parameter takes
 the home of an argument that is a local, because no code changes a
-parameter. A `const` in the top block of the body whose value is a
-parameter, or a field that fills a parameter, takes the home of the
-parameter too, so it makes no code. `widen` and `bitcast` of a parameter
-make no code, so a `const` whose value is one of them, such as
-`widen(color)` of a `u32` to a `u64`, also takes the home of the
-parameter. A `var` keeps its own home, because an assignment can change
-it. The other parameters and locals get
+parameter. A `const` of the body whose value is a parameter takes the
+home of the parameter too, as each `const` whose value is a local does,
+so it makes no code: `widen(color)` of a `u32` parameter to a `u64` is in
+the home of `color`. A `var` keeps its own home, because an assignment
+can change it. The other parameters and locals get
 new homes in each copy. The homes of a copy are free after it, and so are
 the homes of a loop after the loop, so the next copy takes them.
 
@@ -213,12 +399,12 @@ fn release(domain: u64, thread: @Thread) {
 }
 ```
 
-With `domain` in `x19` and `thread` in `x20`, the arguments of `free` in
-`release` are:
+`release` reads no parameter after its `bl`, so `domain` stays in `x0`
+and `thread` in `x1`, and the arguments of `free` in `release` are one
+word:
 
 ```text
-mov   x0, x19
-ldr   x1, [x20]
+ldr   x1, [x1]
 ```
 
 This is also the code of `free(domain, { ADDRESS = load(@thread.stack) })`.
@@ -312,19 +498,20 @@ fn element(table: @[8]u64, i: u64) -> u64 {
 }
 ```
 
-With `record` in `x12` and `count` in `x11`, the stores of `ask` are:
+`ask` has no `bl`, so `record` stays in `x0` and `count` in `x1`. The
+stores of `ask` are:
 
 ```text
-add   x9, x12, x11
+add   x9, x0, x1
 strb  wzr, [x9, #0x61]
 strb  wzr, [x9, #0x62]
-add   x10, x11, #0x3
-str   x10, [x12, #0x58]
+add   x10, x1, #0x3
+str   x10, [x0, #0x58]
 ```
 
 The field `question` is at offset 96, so the first store has the offset
-97. The second store uses the `add` of the first. With `table` in `x12`
-and `i` in `x11`, the load of `element` is `ldr x0, [x12, x11, lsl #3]`.
+97. The second store uses the `add` of the first. `table` stays in `x0`
+and `i` in `x1`, so the load of `element` is `ldr x0, [x0, x1, lsl #3]`.
 
 ## Linking
 
