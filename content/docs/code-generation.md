@@ -187,6 +187,97 @@ one time. The first call takes them in `x0` and `x1`, with no move back.
 A call in a loop moves such a parameter back in each pass, because each
 pass after the first one comes after a `bl`.
 
+A `const` whose value is a local shares the home of that local when no
+code changes either of them. Such a `const` makes no code and takes no
+register. The value is a local, or a `widen` or a `bitcast` of it that
+makes no code: `widen` of a `u32` to a `u64`, or `bitcast` of a `u64` to
+an `i64`, to an address, or to a `#[bits]` struct. The register of a `uN`
+value has no set bit above bit N - 1, and that of an `iN` value has a
+copy of bit N - 1 in each bit above it, so the wider value has the same
+register. A cast that makes code is another value, with its own home:
+`widen` of a field of a `#[bits]` struct, `truncate` to a type with fewer
+bits, and `bitcast` of a `u32` to an `i32`. An assignment changes a
+`var`, so a `var` shares no home, and a `const` whose value is a `var`
+has its own home. A cast of a cast and two casts of one value are in one
+home. When the value is a parameter, each read of the `const` is a read
+of the parameter:
+
+```wyst
+#[bits]
+struct Size: u64 {
+  WIDTH:  u32 at 0..=31
+  HEIGHT: u32 at 32..=63
+}
+
+var total: u64 = 0
+
+fn add(value: u64) {
+  total += value
+}
+
+fn typed(whole: u64) {
+  const size: Size = bitcast(whole)
+  add(widen(size.WIDTH))
+}
+
+fn kept(whole: u64) -> Size {
+  const size: Size = bitcast(whole)
+
+  add(1)
+
+  return size
+}
+
+fn largest() -> Size {
+  const size = asm -> result: Option<u64> {
+    svc #1
+  } else { trap() }
+  return bitcast(size)
+}
+```
+
+```text
+typed:
+40080038: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+4008003c: 910003fd  mov   x29, sp
+40080040: d3407c00  ubfx  x0, x0, #0, #32
+40080044: 9400000d  bl    0x40080078
+40080048: a8c17bfd  ldp   x29, x30, [sp], #16
+4008004c: d65f03c0  ret
+
+kept:
+40080050: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080054: 910003fd  mov   x29, sp
+40080058: a9bf7ff3  stp   x19, xzr, [sp, #-16]!
+4008005c: aa0003f3  mov   x19, x0
+40080060: d2800020  mov   x0, #0x1
+40080064: 94000005  bl    0x40080078
+40080068: aa1303e0  mov   x0, x19
+4008006c: a8c17ff3  ldp   x19, xzr, [sp], #16
+40080070: a8c17bfd  ldp   x29, x30, [sp], #16
+40080074: d65f03c0  ret
+
+largest:
+40080090: d4000021  svc   #0x1
+40080094: b5000040  cbnz  x0, 0x4008009c
+40080098: d4200000  brk   #0
+4008009c: aa0103e0  mov   x0, x1
+400800a0: d65f03c0  ret
+```
+
+In `typed`, `size` is in `x0` with `whole`, so the `ubfx` reads `x0`.
+`kept` reads `size` after its `bl`, so `whole` moves to `x19` one time,
+and `size` is there.
+
+The value of `const size = asm … else { … }`, with an `asm` block that
+gives an `Option<u64>`, is in `x1` after the block. `x1` is the home of
+the local, with no move and no saved register, when no code that can run
+after a change of `x1` after the block reads the local, as for a
+parameter in its argument register. This applies in a function that has
+one such statement, has no parameter in `x1`, and is not inline. Else the
+local has a home in another register or on the stack. Thus `largest` is
+five instructions.
+
 A naked function has no frame, so the home of its parameter N is `xN`. A
 call in it takes these parameters in order, so each argument is already in
 its register. A call of a naked function puts its arguments in `x0` to
@@ -225,13 +316,11 @@ Two kinds of function save no registers:
 
 An inline function runs in the frame of its caller. A parameter takes
 the home of an argument that is a local, because no code changes a
-parameter. A `const` in the top block of the body whose value is a
-parameter, or a field that fills a parameter, takes the home of the
-parameter too, so it makes no code. `widen` and `bitcast` of a parameter
-make no code, so a `const` whose value is one of them, such as
-`widen(color)` of a `u32` to a `u64`, also takes the home of the
-parameter. A `var` keeps its own home, because an assignment can change
-it. The other parameters and locals get
+parameter. A `const` of the body whose value is a parameter takes the
+home of the parameter too, as each `const` whose value is a local does,
+so it makes no code: `widen(color)` of a `u32` parameter to a `u64` is in
+the home of `color`. A `var` keeps its own home, because an assignment
+can change it. The other parameters and locals get
 new homes in each copy. The homes of a copy are free after it, and so are
 the homes of a loop after the loop, so the next copy takes them.
 
