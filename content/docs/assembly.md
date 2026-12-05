@@ -786,20 +786,28 @@ A line that names a SIMD register, such as `v0.16b`, `d0`, or `q0`, is a
 SIMD line. The language has no type for these registers, and the compiler
 makes no SIMD line of its own. A line names a physical SIMD register, also
 in a block with inputs, because the compiler does not allocate them. The
-A64 tables have only the SIMD lines that the kernel uses: `ldr q` and
-`str q`, `orr` and `ext` of two vectors, and `fmov` from `d` to a general
-register, the lines that blend pixels, and the lines of AES, of GCM, and
-of SHA-256. The lines that blend pixels are `umull`, `umull2`, `umlal`,
-and `umlal2` of vectors, `uzp2`, `sli` and `sri` of vectors, and `dup` of
-a general register, whose view is `x` for the arrangement `2d` and else
-`w`. The lines of AES, of GCM, and of SHA-256 are `aese` and `aesmc`,
-`pmull` and `pmull2` of 64-bit elements, `sha256h`, `sha256h2`,
-`sha256su0`, and `sha256su1`, and the SIMD lines with them:
-`eor`, `and`, and `add` of vectors, `rev32` and `rev64`, `tbl` of one
-register, `shl`, `ushr`, and `sshr`, `movi` of bytes, `dup` and `ins` of
-an element, `ldr q` and `str q` with a post-index, `ldur q` and `stur q`,
-and `ld1` and `st1` of a list of registers. Floating point is not in the
-language, so the tables have no floating-point line.
+A64 tables have only the SIMD lines that the kernel and its models use:
+`ldr q` and `str q`, `orr` and `ext` of two vectors, and `fmov` from `d`
+to a general register, the lines that blend pixels, and the lines of AES,
+of GCM, and of SHA-256. The lines that blend pixels are `umull`, `umull2`,
+`umlal`, and `umlal2` of vectors, `uzp2`, `sli` and `sri` of vectors, and
+`dup` of a general register, whose view is `x` for the arrangement `2d`
+and else `w`. The lines of AES, of GCM, and of SHA-256 are `aese` and
+`aesmc`, `pmull` and `pmull2` of 64-bit elements, `sha256h`, `sha256h2`,
+`sha256su0`, and `sha256su1`, and the SIMD lines with them: `eor`, `and`,
+and `add` of vectors, `rev32` and `rev64`, `tbl` of one register, `shl`,
+`ushr`, and `sshr`, `movi` of bytes, `dup` and `ins` of an element,
+`ldr q` and `str q` with a post-index, `ldur q` and `stur q`, and `ld1`
+and `st1` of a list of registers. The lines of ML-KEM are `sub`, `mul`,
+`sqrdmulh`, and `cmhi` of vectors, `mul`, `mls`, `sqdmulh`, and `sqrdmulh`
+by element, whose element `h` is in v0 to v15, `smull`, `smull2`, `smlal`,
+and `smlal2` of vectors, `trn1`, `trn2`, `zip1`, `zip2`, and `uzp1`, `xtn`
+and `xtn2`, `shrn` and `shrn2`, `srshr` of vectors, `bic` of an immediate
+of 16-bit elements, `cnt`, `uaddlv`, `ins` of a general register, whose
+view is `x` for an element `d` and else `w`, `fmov` from `s` to a general
+register, `ld3` and `st3` of three registers with a post-index, and
+`ldr q` with a register offset. Floating point is not in the language, so
+the tables have no floating-point line.
 
 A list of registers, such as `{ v0.4s, v1.4s }`, is in one line, so its
 `}` does not end the block. A list holds only registers, so a `{` in a
@@ -836,6 +844,23 @@ fn darken(pixels: @var [4]u32, part: u64) {
     umull2 v3.8h, v0.16b, v1.16b
     uzp2 v0.16b, v2.16b, v3.16b
     str q0, [pixels]
+  }
+}
+```
+
+A line by element takes one element of a register for each lane. This
+function multiplies each of eight 16-bit numbers by `factor`: `ins` puts
+`factor` in element 0 of `v1`, and `mul` multiplies each lane of `v0` by
+that element:
+
+```wyst
+#[section(.el0)]
+fn scale(numbers: @var [8]u16, factor: u64) {
+  asm(numbers, factor) {
+    ldr q0, [numbers]
+    ins v1.h[0], factor.w
+    mul v0.8h, v0.8h, v1.h[0]
+    str q0, [numbers]
   }
 }
 ```
