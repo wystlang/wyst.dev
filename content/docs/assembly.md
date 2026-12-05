@@ -27,6 +27,7 @@ instruction that the alias names:
 
 - `orr to.x, xzr, from.x` for `mov to.x, from.x`
 - `subs xzr, from.x, #1` for `cmp from.x, #1`
+- `ands xzr, a.x, b.x` for `tst a.x, b.x`
 - `ubfm to.x, from.x, #61, #60` for `lsl to.x, from.x, #3`
 - `madd to.x, a.x, b.x, xzr` for `mul to.x, a.x, b.x`
 - `csinc to.x, xzr, xzr, cs` for `cset to.x, cc`
@@ -801,13 +802,14 @@ and `add` of vectors, `rev32` and `rev64`, `tbl` of one register, `shl`,
 and `st1` of a list of registers. The lines of ML-KEM are `sub`, `mul`,
 `sqrdmulh`, and `cmhi` of vectors, `mul`, `mls`, `sqdmulh`, and `sqrdmulh`
 by element, whose element `h` is in v0 to v15, `smull`, `smull2`, `smlal`,
-and `smlal2` of vectors, `trn1`, `trn2`, `zip1`, `zip2`, and `uzp1`, `xtn`
-and `xtn2`, `shrn` and `shrn2`, `srshr` of vectors, `bic` of an immediate
-of 16-bit elements, `cnt`, `uaddlv`, `ins` of a general register, whose
-view is `x` for an element `d` and else `w`, `fmov` from `s` to a general
-register, `ld3` and `st3` of three registers with a post-index, and
-`ldr q` with a register offset. Floating point is not in the language, so
-the tables have no floating-point line.
+and `smlal2` of vectors, `trn1`, `trn2`, `zip1`, `zip2`, and `uzp1`, `xtn`,
+`shrn`, and `srshr` of vectors, `bic` of an immediate of 16-bit elements,
+`cnt`, `uaddlv`, `ins` of a general register, whose view is `x` for an
+element `d` and else `w`, `fmov` from `s` to a general register, `ld3` and
+`st3` of three registers with a post-index, and `ldr q` with a register
+offset. The ML-KEM code does not use `xtn2` and `shrn2`, but the tables
+have them, because they have the encodings of `xtn` and `shrn`. Floating
+point is not in the language, so the tables have no floating-point line.
 
 A list of registers, such as `{ v0.4s, v1.4s }`, is in one line, so its
 `}` does not end the block. A list holds only registers, so a `{` in a
