@@ -31,6 +31,7 @@ instruction that the alias names:
 - `ubfm to.x, from.x, #61, #60` for `lsl to.x, from.x, #3`
 - `madd to.x, a.x, b.x, xzr` for `mul to.x, a.x, b.x`
 - `csinc to.x, xzr, xzr, cs` for `cset to.x, cc`
+- `ins v1.h[0], from.w` for `mov v1.h[0], from.w`
 - `add sp, x0, #0` for `mov sp, x0`
 
 The conditions `hs` and `lo` are `cs` and `cc`.
@@ -799,17 +800,21 @@ and else `w`. The lines of AES, of GCM, and of SHA-256 are `aese` and
 and `add` of vectors, `rev32` and `rev64`, `tbl` of one register, `shl`,
 `ushr`, and `sshr`, `movi` of bytes, `dup` and `ins` of an element,
 `ldr q` and `str q` with a post-index, `ldur q` and `stur q`, and `ld1`
-and `st1` of a list of registers. The lines of ML-KEM are `sub`, `mul`,
-`sqrdmulh`, and `cmhi` of vectors, `mul`, `mls`, `sqdmulh`, and `sqrdmulh`
-by element, whose element `h` is in v0 to v15, `smull`, `smull2`, `smlal`,
-and `smlal2` of vectors, `trn1`, `trn2`, `zip1`, `zip2`, and `uzp1`, `xtn`,
-`shrn`, and `srshr` of vectors, `bic` of an immediate of 16-bit elements,
-`cnt`, `uaddlv`, `ins` of a general register, whose view is `x` for an
-element `d` and else `w`, `fmov` from `s` to a general register, `ld3` and
-`st3` of three registers with a post-index, and `ldr q` with a register
-offset. The ML-KEM code does not use `xtn2` and `shrn2`, but the tables
-have them, because they have the encodings of `xtn` and `shrn`. Floating
-point is not in the language, so the tables have no floating-point line.
+and `st1` of a list of registers. The ML-KEM code uses some of these
+lines, such as `uzp2`, `sli`, and `dup` of a general register. It also
+uses `sub`, `mul`, `sqrdmulh`, and `cmhi` of vectors, and `mul`, `mls`,
+`sqdmulh`, and `sqrdmulh` by element. In a line by element, the register
+of an element `h` is one of v0 to v15. The ML-KEM code also uses `smull`,
+`smull2`, `smlal`, and `smlal2` of vectors, and `trn1`, `trn2`, `zip1`,
+`zip2`, and `uzp1`. It also uses `xtn`, `shrn`, and `srshr` of vectors,
+`bic` of an immediate of 16-bit elements, `cnt`, and `uaddlv`. It also
+uses `ins` of a general register, whose view is `x` for an element `d`
+and else `w`, and `fmov` from `s` to a general register. For loads and
+stores, it also uses `ld3` and `st3` of three registers with a
+post-index, and `ldr q` with a register offset. The ML-KEM code does not
+use `xtn2` and `shrn2`, but the tables have them, because they have the
+encodings of `xtn` and `shrn`. Floating point is not in the language, so
+the tables have no floating-point line.
 
 A list of registers, such as `{ v0.4s, v1.4s }`, is in one line, so its
 `}` does not end the block. A list holds only registers, so a `{` in a
