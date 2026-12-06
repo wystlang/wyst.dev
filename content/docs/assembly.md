@@ -46,15 +46,16 @@ The compiler checks each line for the kernel at EL1, at EL2 in an
 in a function in the section `.el0`, on the QEMU `virt` target: the
 base A64 instructions, the SIMD registers (`FEAT_FP` and `FEAT_AdvSIMD`),
 the lines of AES, of the polynomial multiplication of 64-bit elements, and
-of SHA-256 (`FEAT_AES`, `FEAT_PMULL`, and `FEAT_SHA256`), the atomic
-instructions (`FEAT_LSE`) and the VHE registers (`FEAT_VHE`) of the
-Cortex-A76, the GICv3 CPU interface (`FEAT_GICv3`), and the PMUv3
-(`FEAT_PMUv3`). An instruction or a system register that needs a higher
-exception level or another feature is an error. An inline function has
-the section of its module, as a line `functions m in s` of the layout
-gives, so the compiler checks it at EL0 when the line puts its module in
-`.el0`, as [Function sections](/docs/layout-files/#function-sections)
-gives. A function in `.el0` can read `cntvct_el0`, but not `ttbr0_el1`:
+of SHA-256 (`FEAT_AES`, `FEAT_PMULL`, and `FEAT_SHA256`), the lines of
+CRC-32 (`FEAT_CRC32`), the atomic instructions (`FEAT_LSE`) and the VHE
+registers (`FEAT_VHE`) of the Cortex-A76, the GICv3 CPU interface
+(`FEAT_GICv3`), and the PMUv3 (`FEAT_PMUv3`). An instruction or a system
+register that needs a higher exception level or another feature is an
+error. An inline function has the section of its module, as a line
+`functions m in s` of the layout gives, so the compiler checks it at EL0
+when the line puts its module in `.el0`, as
+[Function sections](/docs/layout-files/#function-sections) gives. A
+function in `.el0` can read `cntvct_el0`, but not `ttbr0_el1`:
 
 ```wyst fails
 #[section(.el0)]
@@ -67,6 +68,18 @@ fn table() -> u64 {
 
 ```text
 main.wyst:4:5: error: system register `TTBR0_EL1` requires EL1 or higher
+```
+
+The lines of CRC-32 are `crc32b`, which adds one byte to a CRC-32, and
+`crc32x`, which adds 8 bytes. The CRC-32 and the result have 32 bits, so
+a line names them with the view `w`, and the 8 bytes of `crc32x` with `x`:
+
+```wyst
+fn crc(sum: u64, bytes: u64) -> u64 {
+  return asm(sum, bytes) -> value {
+    crc32x value.w, sum.w, bytes.x
+  }
+}
 ```
 
 [SIMD lines](#simd-lines) gives where a line can name a SIMD register.
