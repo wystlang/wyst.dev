@@ -54,6 +54,20 @@ fn tick() {
 }
 ```
 
+A constant can also be a [`string`](/docs/values/#strings). Its value is
+a string literal or a `string` constant, and each use of its name is a
+use of the literal, so `len(name)` is a constant, and the compiler proves
+`@name[i]` as for the literal:
+
+```wyst
+const longest: string = "transfer-encoding"
+const name_limit: u64 = len(longest)
+
+fn first() -> u8 {
+  return load(@longest[0])
+}
+```
+
 ## Constant tables
 
 A module constant of an array type `[N]T` or of a plain struct type is a
@@ -122,6 +136,57 @@ constant table, where the table needs its type, and of an array field in
 a [literal of `store`](/docs/structs/#struct-literals). A table is in the
 section `.rodata`, after the string literals, and it has at most 65536
 bytes now.
+
+An element or a field of a table can be a `string`. Its value is a string
+literal or a `string` constant, the table holds the address of the
+string, and `load` of the element or of the field gives the `string`:
+
+```wyst
+struct Field {
+  name: string
+  code: u8
+}
+
+const scales: [3]string = ["one", "three halves", "two"]
+const field_count: u64 = 2
+const fields: [field_count]Field = [{ name = "content-length", code = 1 }, { name = "location", code = 2 }]
+
+fn scale_name(index: u64) -> string {
+  if index >= 3 {
+    return "none"
+  }
+  return load(@scales[index])
+}
+
+fn name_length(i: u64) -> u64 {
+  if i >= field_count {
+    return 0
+  }
+
+  const name = load(@fields[i].name)
+  return len(name)
+}
+```
+
+Only a constant table holds a `string` in memory, so each `string` that
+a `load` gives is one that the compiler wrote. Thus a struct that holds a
+`string` is only the type of a constant table, no address type has a
+target that holds a `string`, and a module variable cannot hold one. 0
+is the address of no string, so the literal names each field that holds
+a `string`:
+
+```wyst fails
+struct Field {
+  name: string
+  code: u8
+}
+
+const fields: [2]Field = [{ name = "content-length", code = 1 }, { code = 2 }]
+```
+
+```text
+main.wyst:6:66: error: the literal does not name field `name`, which holds a `string`, so it would be 0, which is the address of no string
+```
 
 ## Shared constants
 

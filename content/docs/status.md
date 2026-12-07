@@ -16,11 +16,12 @@ This page lists both sides.
   structs, and system registers.
 - The value types `bool`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`,
   and `i64`, and `never`.
-- `string` parameters, local constants, results, and `if` and `match`
-  values, and `len(s)`, `@s[i]`, and the slices `@s[x ..< y]`,
-  `@s[..< y]`, and `@s[x ..]` of a `string` local, parameter, or literal,
-  with a proof of the index and of the slice, which are read-only, and one
-  copy of equal string literals in `.rodata`.
+- `string` parameters, local constants, results, `if` and `match` values,
+  module constants, and elements and fields of constant tables, and
+  `len(s)`, `@s[i]`, and the slices `@s[x ..< y]`, `@s[..< y]`, and
+  `@s[x ..]` of a `string` local, parameter, constant, or literal, with a
+  proof of the index and of the slice, which are read-only, and one copy
+  of equal string literals in `.rodata`.
 - Character literals, such as `'q'`, which are integer literals with the
   value of one byte.
 - Module constants, `static_assert`, module variables, local constants,
@@ -158,8 +159,10 @@ kernel needs it:
 | An `Option` in memory of a type other than an integer, an enum without values, or an address that memory holds, such as `Option<bool>`, and a value of an `Option` in a constant table, other than `.None` of an `Option` of an address | Refused. |
 | `in xN` on a parameter or a local, such as `a: u64 in x0` | Use an `asm` input `name in xN = value`. |
 | Named arguments of a function, such as `g(a = 1)` | Give the arguments in order. |
-| `string` as the type of a local `var`, a module variable, a module constant, a field, or an `Option`, and a `string` parameter of the entry | Use a local `const`, a parameter of a function that a call starts, or a result. |
-| `len`, a byte, and a slice of a `string` that is not a local, a parameter, or a literal, such as `len(f())` and `@f()[1 ..]` | Put the string in a local first: `const s = f()`. |
+| `string` as the type of a local `var` or an `Option`, and a `string` parameter of the entry | Use a local `const`, a parameter of a function that a call starts, or a result. |
+| A `string` in a module variable, in a struct that is not the type of a constant table, or at an address, such as `@string` | Refused. Only a constant table holds a `string` in memory. A record keeps the bytes of its text in an array, with their count. |
+| A value of a struct that holds a `string`, such as `load(@names[0])` | Load each field. |
+| `len`, a byte, and a slice of a `string` that is not a local, a parameter, a constant, or a literal, such as `len(f())` and `@f()[1 ..]` | Put the string in a local first: `const s = f()`. |
 | `Result` and `align_of` | Refused. |
 | Methods, generics, and interfaces | Refused. |
 | `mut`, a `linear` plain struct with fields, and a `linear` enum | Refused. |
