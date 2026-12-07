@@ -143,8 +143,8 @@ fn lit_row(control: Control) -> u64 {
 }
 ```
 
-In an arm, a parameter or a `const` local `value` is at most the highest
-pattern of the arm, so it can index an array, as
+In an arm, a parameter or a local `value` is at most the highest pattern
+of the arm, so it can index an array, as
 [Index proofs](/docs/index-proofs/#match) shows:
 
 ```wyst

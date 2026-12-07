@@ -402,8 +402,9 @@ fn first(table: @[4]u64) {
 main.wyst:2:16: error: a local `var` that holds @[4]u64 is not implemented now
 ```
 
-A condition gives a local `var` a bound until an assignment can change
-it, as [Index proofs](/docs/index-proofs/#local-variables) gives.
+A condition or an arm of a `match` gives a local `var` a bound until an
+assignment can change it, as
+[Index proofs](/docs/index-proofs/#local-variables) gives.
 
 A parameter cannot change, because a `mut` parameter is not implemented
 now:

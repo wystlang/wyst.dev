@@ -539,11 +539,12 @@ main.wyst:7:16: error: the checker cannot prove that the index is less than 4
 ## Local variables
 
 A local `var` keeps the highest value of its type, so a `u8` `var` is an
-index of an array of 256 elements. A condition or a `match` gives a `var`
-a bound, as it gives a `const` local, but an assignment can change the
-`var`. Thus a bound of a `var` holds at a use only when no path from the
-condition to the use assigns the `var`. The condition of `for cond {}`
-runs before each pass, so its bound holds at the start of the body:
+index of an array of 256 elements. A condition or an arm of a `match`
+gives a `var` a bound, as it gives a `const` local, but an assignment can
+change the `var`. Thus a bound of a `var` holds at a use only when no
+path from the condition to the use assigns the `var`. The condition of
+`for cond {}` runs before each pass, so its bound holds at the start of
+the body:
 
 ```wyst
 fn clear(bytes: @var []u8) {
@@ -558,8 +559,8 @@ fn clear(bytes: @var []u8) {
 When no `break` ends the loop, the false condition holds after it. Thus
 after `for n >= 8 { n -= 8 }`, `n` is at most 7.
 
-An assignment removes each bound of the `var`, so a condition before it
-does not prove the index after it:
+An assignment removes each bound of the `var`, of a sum with it, and
+against it, so a condition before it does not prove the index after it:
 
 ```wyst fails
 fn mark(table: @[8]u64, start: u64) {
@@ -602,8 +603,9 @@ fn sum(bytes: @[]u8) -> u64 {
 
 A pass of a loop can come after a pass that assigns the `var`. Thus in a
 loop whose body assigns the `var`, the `var` has no bound from before the
-loop, also in the condition of `for cond {}` and before the assignment in
-the body:
+loop, also when the path of that assignment then returns or ends the
+loop. This holds in the condition of `for cond {}`, in the body, and
+after the loop:
 
 ```wyst fails
 fn mark(table: @var [8]u64, start: u64, count: u64) {
@@ -612,7 +614,11 @@ fn mark(table: @var [8]u64, start: u64, count: u64) {
 
   for _ in 0 ..< count {
     store(@table[i], 1)
-    i += 1
+
+    if count > 4 {
+      i += 1
+      break
+    }
   }
 }
 ```
@@ -621,9 +627,9 @@ fn mark(table: @var [8]u64, start: u64, count: u64) {
 main.wyst:6:18: error: the checker cannot prove that the index is less than 8
 ```
 
-An `undo` block runs at a later return, after which an assignment can
-have changed a `var`, so in the block, a `var` has only the highest value
-of its type.
+An `undo` block runs at a later return, and an assignment before that
+return can change a `var`. Thus in the block, a `var` has only the
+highest value of its type, also when no statement assigns it.
 
 When a call passes a `u64` local `var` with no bound, the argument has no
 proof, so an index that uses the parameter gives the error at the call,
