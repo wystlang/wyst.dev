@@ -454,8 +454,11 @@ passes 8 gives the error
 `the checker cannot prove that this argument is less than 8`.
 
 No code calls the entry or a naked function, so their parameters have no
-proof but the highest value of their type. When an index gets its value
-from such a parameter, the error is at the index. For an array of 8, the error is
+proof. A parameter of fewer than 64 bits of them, such as a `u8`, is not
+implemented now, as [Parameters](/docs/boot-and-exceptions/#parameters)
+gives, so a parameter of them that gives an index is a `u64`, which gives
+no number. When an index gets its value from such a parameter, the error
+is at the index. For an array of 8, the error is
 `the checker cannot prove that the index is less than 8`.
 
 ## Results

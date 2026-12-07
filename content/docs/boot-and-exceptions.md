@@ -76,8 +76,10 @@ them, one in each register. An `Option`, an enum with values, a
 [slice](/docs/addresses/#slices), a
 [struct with no fields](/docs/structs/#structs-with-no-fields), or a
 [linear](/docs/functions/#linear-values) parameter of a naked function is
-not implemented now. The parameters stay in these registers, so the
-function gives them to the call or the `eret` that ends it:
+not implemented now. A parameter of fewer than 64 bits is also not
+implemented now, as the end of this section gives. The parameters stay in
+these registers, so the function gives them to the call or the `eret`
+that ends it:
 
 - Each call in the function takes the parameters, in order, as its
   arguments, and returns `never`. A call that returns can change `x0` to
@@ -168,6 +170,51 @@ fn run(a: u64) -> never {
 
 ```text
 main.wyst:10:3: error: `eret` goes to `next`, which does not take the parameter types of `_start` in the same order
+```
+
+The CPU, the boot code, or an `eret` gives the registers of the
+parameters of the entry and of a naked function, so a register can have
+set bits above the width of the type of its parameter. But each value of
+a `u8`, `u16`, or `u32` is at most the highest value of its type, as
+[Index proofs](/docs/index-proofs/#what-the-checker-knows) gives. Thus a
+parameter of fewer than 64 bits of the entry or of a naked function is
+not implemented now: a `u8`, `u16`, or `u32`, an enum, or a `#[bits]`
+struct. A plain struct with such a field, an `Option` of such a type, and
+an enum with such a value of a variant are also not implemented now as a
+parameter of the entry. A `bool` and an `i8` to `i32` can be such a
+parameter. Take a `u64`, and narrow it, such as with `truncate`, in a
+function that is not naked.
+
+```wyst fails
+#[naked]
+fn next(core: u32) -> never {
+  run(core)
+}
+
+fn run(core: u32) -> never {
+  for {}
+}
+```
+
+```text
+main.wyst:2:15: error: a parameter of type `u32` of a naked function is not implemented now
+```
+
+For the entry, the error is at the `entry` line of the layout:
+
+```wyst fails
+pub struct Start {
+  core: u8
+  boot_args: u64
+}
+
+pub fn _start(start: Start) -> never {
+  for {}
+}
+```
+
+```text
+check.layout:1:1: error: a parameter of type `Start` of the entry `main._start` is not implemented now
 ```
 
 ## The stack
