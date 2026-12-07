@@ -402,7 +402,7 @@ fn first(table: @[4]u64) {
 main.wyst:2:16: error: a local `var` that holds @[4]u64 is not implemented now
 ```
 
-The checker keeps no proof of the highest value of a local `var`, as
+The checker keeps only the highest value of the type of a local `var`, as
 [Index proofs](/docs/index-proofs/#local-variables) gives.
 
 A parameter cannot change, because a `mut` parameter is not implemented

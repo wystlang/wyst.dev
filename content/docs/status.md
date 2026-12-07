@@ -92,10 +92,11 @@ This page lists both sides.
   for each `load` and `store` of a field.
 - `bool` fields of plain structs and other memory of a `bool`: one byte,
   in which each value other than 0 is `true`.
-- Index proofs from constants, masks and other operators, field widths,
-  loads of fields with a limit, range loops, conditions, `match` arms,
-  `if` and `match` values, calls, and writes, and the proofs of slices
-  from bounds against a local and lowest values.
+- Index proofs from constants, masks and other operators, differences in
+  order, the highest values of types, field widths, loads of fields with
+  a limit, range loops, conditions, `match` arms, `if` and `match` values,
+  calls, and writes, and the proofs of slices from bounds against a local
+  and lowest values.
 - Enums as the type of bit fields, constants, parameters, locals, local
   `var`s, results, and fields of plain structs, `pub` enums, enums with
   values as the type of parameters, locals, local `var`s, results, and
@@ -149,6 +150,7 @@ kernel needs it:
 | A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, and an `Option` of an address, such as an address that is not in an `Option`, or a slice | Use a `const`, or put the address in an `Option`. |
 | `var x = f() else { trap() }` | Use `const y = f() else { trap() }`, then `var x = y`. |
 | A call in the index of a device, such as `redistributors[cpu() & 3]` | Put the result in a local. |
+| A bound of a difference against a local, such as `len(s) - 1` against `len(s)` for `@s[len(s) - 1]` | Put the difference in a `const` local, and test it: `if at >= len(s) { return }`. |
 | `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
 | `undo` in a block of an `if` or `match` value | Declare the name in a block of an `if` or `match` statement, and `return` there. |
 | `Option` as the type of a module constant, a local `var` and a module variable of an `Option` other than an `Option` of an address, and an `Option` parameter of a naked function | Use a local `const` or a field of a plain struct, or unwrap the `Option` with `else`, `?`, or `match`. |

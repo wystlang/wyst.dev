@@ -23,6 +23,9 @@ proves in the same way that `k` is less than the width of `a`. See
 The checker knows the highest value of:
 
 - a constant;
+- each value of a `uN` with N below 64, such as a parameter, a local
+  `var`, a module variable, a field of a struct value, or the result of a
+  call, which is at most 2^N - 1, the highest value of its type;
 - `a & b`, which is at most the highest value of `a` or of `b`;
 - `widen(x)`, which keeps the proof of `x`;
 - a read of a field of `N` bits, which is less than 2^N;
@@ -87,13 +90,33 @@ fn mark(table: @var [256]u64, cursor: @u8) {
 }
 ```
 
+Each other value of a `u8`, `u16`, or `u32` also has the highest value of
+its type. A `u16` parameter is at most 65535, so `offset / 4` is at most
+16383:
+
+```wyst
+fn word(table: @var [16384]u32, offset: u16) {
+  store(@table[widen(offset) / 4], 0)
+}
+```
+
 The highest value of a `u64` proves nothing, so a load of a `u64` has no
-highest value, as a parameter without a condition. Thus in `load(p) & n`
-and after `x < load(p)`, the proof of a parameter `n` or `x` stays. See
-[Parameters and variables](#parameters-and-variables). The number of a
-load of a `u8`, `u16`, or `u32` replaces the proof of a parameter in `&`,
-in a condition, and at the end of a range, as the number of a read of a
-field does.
+highest value, as a `u64` parameter without a condition. A number and the
+proof of a parameter both hold: in `&`, in a condition, and at the end of
+a range, the checker keeps the lower number and the proof of the
+parameter, and either one proves an index. Here the load is at most
+2^32 - 1, and the calls prove that `ways` is at most 3. See
+[Parameters and variables](#parameters-and-variables).
+
+```wyst
+fn mark(table: @var [4]u64, cursor: @u32, ways: u64) {
+  store(@table[widen(load(cursor)) & ways], 1)
+}
+
+fn mark_all(table: @var [4]u64, cursor: @u32) {
+  mark(table, cursor, 3)
+}
+```
 
 ## Operators
 
@@ -102,7 +125,10 @@ operands:
 
 - `a + b` and `a * b` are at most the sum and the product of the highest
   values of `a` and `b`, when it fits in the type. Else the value can
-  wrap, and the checker knows no highest value;
+  wrap, and it has only the highest value of its type;
+- `a - b` is at most the highest value of `a` less the lowest value of
+  `b`, when the checker proves that `b` is at most `a`. Else the value
+  can wrap, and it has only the highest value of its type;
 - `x % n` is less than `n` and at most `x`, so one of the two needs a
   highest value;
 - `x / n` is at most the highest value of `x` divided by a constant `n`.
@@ -111,8 +137,8 @@ operands:
 - `x >> k` is at most the highest value of `x` shifted right by a
   constant `k`;
 - `a << k` is at most the highest value of `a` shifted left by a constant
-  `k`, when no set bit moves out of the type. Else the value can wrap, and the
-  checker knows no highest value;
+  `k`, when no set bit moves out of the type. Else the value can wrap, and
+  it has only the highest value of its type;
 - `a | b` and `a ^ b` are at most the smallest number of all ones, such as
   7, that is at least the highest values of `a` and `b`.
 
@@ -132,9 +158,39 @@ fn clear(table: @var [12]u64) {
 }
 ```
 
-`a - b` has no highest value, because it wraps when `b` is more than `a`.
-Thus a division that rounds up is `(x + (n - 1)) / n`, where `n - 1` is a
-constant. Here `count` is at most 32, so `(count + 7) / 8` is at most 4:
+`a - b` wraps when `b` is more than `a`. The checker proves that `b` is
+at most `a` when a condition or a loop gives `b` a bound against the
+local `a`, or when the highest value of `b` is at most the lowest value
+of `a`, as [Slices](#slices) gives. A false `count == 0` gives `count` the
+lowest value 1, so `count - 1` is at most 7:
+
+```wyst
+fn last(table: @var [8]u64, count: u64) {
+  if count == 0 || count > 8 {
+    return
+  }
+
+  store(@table[count - 1], 0)
+}
+```
+
+In the body of `for i in 0 ..< n`, `i` is less than `n`, so `n - i` is at
+most the highest value of `n` and at least 1:
+
+```wyst
+fn reverse(table: @var [8]u64, count: u64) {
+  if count > 8 {
+    return
+  }
+
+  for i in 0 ..< count {
+    store(@table[count - i - 1], 0)
+  }
+}
+```
+
+A division that rounds up subtracts from a sum. Here `count` is at most
+32, so `count + 8` is at least 8, and `(count + 8 - 1) / 8` is at most 4:
 
 ```wyst
 fn mark(table: @var [4]u64, count: u64) {
@@ -142,10 +198,25 @@ fn mark(table: @var [4]u64, count: u64) {
     return
   }
 
-  for i in 0 ..< (count + (8 - 1)) / 8 {
+  for i in 0 ..< (count + 8 - 1) / 8 {
     store(@table[i], 1)
   }
 }
+```
+
+Without a proof of the order, `a - b` has only the highest value of its
+type:
+
+```wyst fails
+fn clear(table: @var [8]u64, a: u64, b: u64) {
+  if a < 8 {
+    store(@table[a - b], 0)
+  }
+}
+```
+
+```text
+main.wyst:3:20: error: the checker cannot prove that the index is less than 8
 ```
 
 `%` proves an index into an array of any length, also when the length is
@@ -172,7 +243,8 @@ fn mark(table: @var [4]u64, page: u64) {
 ```
 
 The checker proves the values of a parameter or a module variable from the
-calls or the writes only after it has checked each body, so they give no
+calls or the writes only after it has checked each body, so they give only
+the number of their type, such as 65535 for a `u16`, and a `u64` gives no
 number:
 
 ```wyst fails
@@ -214,11 +286,11 @@ fn mark(table: @var [4]u64, cursor: @u64) {
 ```
 
 For an index of an array, `e` must have a highest value that is a
-number, such as a constant or a mask. A parameter or a module variable as
-`e` gives no number. A condition gives no bound to a module variable. A
-local `e` that is not a `var`, such as a parameter or `len(s)`, also
-gives `x` a bound against `e`, which proves an index of a slice, as
-[Slices](#slices) gives.
+number, such as a constant or a mask. A `u64` parameter or module
+variable as `e` gives no number. A condition gives no bound to a module
+variable. A local `e` that is not a `var`, such as a parameter or
+`len(s)`, also gives `x` a bound against `e`, which proves an index of a
+slice, as [Slices](#slices) gives.
 
 `x` can also be the sum `a + b` of two parameters, loop variables, or
 `const` locals. The bound then holds for each `a + b` and `b + a` of the
@@ -382,8 +454,8 @@ passes 8 gives the error
 `the checker cannot prove that this argument is less than 8`.
 
 No code calls the entry or a naked function, so their parameters have no
-proof. When an index gets its value from such a parameter, the error is at
-the index. For an array of 8, the error is
+proof but the highest value of their type. When an index gets its value
+from such a parameter, the error is at the index. For an array of 8, the error is
 `the checker cannot prove that the index is less than 8`.
 
 ## Results
@@ -421,8 +493,8 @@ fn clear(table: @var [cpus * slots]u64) {
 ```
 
 Each `return` value needs a highest value that is a number, as an operand
-of `+` does. A module variable, or a parameter without a condition, gives
-no number, so the result of `same` has no highest value:
+of `+` does. A `u64` module variable, or a `u64` parameter without a
+condition, gives no number, so the result of `same` has no highest value:
 
 ```wyst fails
 fn same(x: u64) -> u64 {
@@ -440,8 +512,9 @@ main.wyst:6:16: error: the checker cannot prove that the index is less than 4
 
 The checker finds the result of each function after the functions that
 it calls. A function that calls itself, also through other functions,
-gives its result no highest value, although each `return` value of
-`depth` is at most 3:
+gives its result only the highest value of its type. Thus the result of
+`depth`, a `u64`, has no highest value, although each `return` value is
+at most 3:
 
 ```wyst fails
 fn depth(n: u64) -> u64 {
@@ -460,9 +533,10 @@ main.wyst:7:16: error: the checker cannot prove that the index is less than 4
 
 ## Local variables
 
-An assignment can change a local `var`, so the checker keeps no proof of
-its highest value, and a condition or a `match` gives it no bound. An
-index of a local `var` needs an operator that gives a highest value, such
+An assignment can change a local `var`, so the checker keeps only the
+highest value of its type, and a condition or a `match` gives it no
+bound. Thus a `u8` `var` is an index of an array of 256 elements, and an
+index of a `u64` `var` needs an operator that gives a highest value, such
 as a mask:
 
 ```wyst
@@ -492,8 +566,8 @@ fn mark(table: @[8]u64, start: u64) {
 main.wyst:5:18: error: the checker cannot prove that the index is less than 8
 ```
 
-When a call passes a local `var`, the argument has no proof, so an index
-that uses the parameter gives the error at the call, as
+When a call passes a `u64` local `var`, the argument has no proof, so an
+index that uses the parameter gives the error at the call, as
 [Parameters and variables](#parameters-and-variables) gives.
 
 ## Slices
@@ -586,8 +660,37 @@ fn header(bytes: @[]u8) -> u64 {
 }
 ```
 
-`x != c` gives no lowest value, so `if len(s) == 0 { return }` does not
-prove `@s[0]`. `if len(s) < 1 { return }` proves it.
+`x != 0`, also as the false `x == 0`, gives `x` the lowest value 1, so
+after `if len(s) == 0 { return }`, `@s[0]` is correct. Another `x != c`
+gives no lowest value:
+
+```wyst
+fn first(bytes: @[]u8) -> u8 {
+  if len(bytes) == 0 {
+    return 0
+  }
+  return load(@bytes[0])
+}
+```
+
+The variable of `for i in a ..< n` has the lowest value of `a`. `a + b` is
+at least the sum of the lowest values of `a` and `b` when the sum of their
+highest values fits in the type, so that it cannot wrap. `a - b` is at
+least the lowest value of `a` less the highest value of `b`, when that is
+not less than 0, and at least 1 when a condition or a loop gives `b < a`.
+Thus the length of `@a[x ..]` of an array of `N` elements is at least `N`
+less the highest value of `x`:
+
+```wyst
+fn third(table: @[8]u8, from: u64) -> u8 {
+  if from > 4 {
+    return 0
+  }
+
+  const rest = @table[from ..]
+  return load(@rest[2])
+}
+```
 
 A [view](/docs/addresses/#views) `@B` of a slice `s` of `E` needs the
 proof of the index `(size_of(B) - 1) / size_of(E)` of `s`, so that `B` is
@@ -740,17 +843,34 @@ fn second(text: string, i: u64) -> u8 {
 main.wyst:7:21: error: the checker cannot prove that the index is less than the length of `tail`
 ```
 
-`len(s) - 1` has no highest value, because `-` can wrap, so it is not an
-index of `s` without a condition:
+The checker gives a difference no bound against a local now, so
+`len(s) - 1` is not an index of `s`, also after
+`if len(s) == 0 { return }`:
 
 ```wyst fails
 fn last(text: string) -> u8 {
+  if len(text) == 0 {
+    return 0
+  }
   return load(@text[len(text) - 1])
 }
 ```
 
 ```text
-main.wyst:2:31: error: the checker cannot prove that the index is less than the length of `text`
+main.wyst:5:31: error: the checker cannot prove that the index is less than the length of `text`
+```
+
+Put the difference in a `const` local, and test it:
+
+```wyst
+fn last(text: string) -> u8 {
+  const at = len(text) - 1
+  if at >= len(text) {
+    return 0
+  }
+
+  return load(@text[at])
+}
 ```
 
 The bytes of a string literal are an array of as many bytes, and

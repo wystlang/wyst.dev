@@ -122,8 +122,8 @@ fn mark(table: @var [4]u64, ticket: u64) {
 ```
 
 A function that calls itself, also through other functions, gives its
-result no highest value. [Index proofs](/docs/index-proofs/#results)
-gives the rules.
+result only the highest value of its type.
+[Index proofs](/docs/index-proofs/#results) gives the rules.
 
 [Optional values](/docs/options/) describes `Option<T>`.
 

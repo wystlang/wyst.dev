@@ -640,9 +640,9 @@ fn gateway(kept: @Answer) -> u32 {
 A field of a local has the highest value of the value of the field, as a
 local has, so it can be an index, as [Index proofs](/docs/index-proofs/)
 gives. A field of a load, as `load(p).f` or a field of a local that
-holds a load, has the highest value of its type. The checker knows no
-highest value of a field of a parameter or of a call now, so such a
-field needs a mask or a condition before it is an index:
+holds a load, has the highest value of its type, and so has a field of a
+parameter or of a call. Thus a `u64` field of a parameter needs a mask or
+a condition before it is an index:
 
 ```wyst fails
 struct Slot {
