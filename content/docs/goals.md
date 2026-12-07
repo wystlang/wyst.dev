@@ -20,10 +20,13 @@ These properties together are the reason for the language:
   and the rules for addresses give this: an address leaves its function
   only as the [result](/docs/addresses/#address-results), and each index
   is proved. Each `bitcast` marks a fact that the program trusts.
-- **Linear resources.** A `linear` value cannot leave a function without
-  the declaring module consuming it. Thus the compiler refuses a
-  forgotten end-of-interrupt write, as
-  [Linear values](/docs/functions/#linear-values) shows.
+- **Linear resources.** A `linear` value cannot leave a returning path
+  without the declaring module consuming it. Thus the compiler refuses a
+  returning path that forgets the end-of-interrupt write, as
+  [Linear values](/docs/functions/#linear-values) shows. The check of a
+  linear value on a path that ends at a call of a `never` function other
+  than `trap`, or at an `asm` block with the output `never`, is not
+  implemented now.
 - **Typed registers.** Register maps, devices, and system registers are
   declarations that the compiler understands.
 - **Deterministic output.** The compiler writes AArch64 ELF files without
