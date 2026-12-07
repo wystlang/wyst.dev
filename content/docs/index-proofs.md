@@ -260,10 +260,12 @@ main.wyst:2:21: error: the checker cannot prove that the index is less than 4
 ## Conditions
 
 The condition of an `if` gives a bound to a parameter, a loop variable, or
-a `const` local `x` when it compares `x` with an expression `e`: `x < e`,
+a local `x` when it compares `x` with an expression `e`: `x < e`,
 `x <= e`, or `x == e`, with `x` on either side, and `!` of a comparison.
 The bound holds in the body of the `if`, and the bound of the false
-condition holds in its `else` block.
+condition holds in its `else` block. The bound of a local `var` holds
+until an assignment can change it, as
+[Local variables](#local-variables) gives.
 
 ```wyst
 fn mark(table: @var [4]u64, cursor: @u64) {
@@ -288,13 +290,13 @@ fn mark(table: @var [4]u64, cursor: @u64) {
 For an index of an array, `e` must have a highest value that is a
 number, such as a constant or a mask. A `u64` parameter or module
 variable as `e` gives no number. A condition gives no bound to a module
-variable. A local `e` that is not a `var`, such as a parameter or
-`len(s)`, also gives `x` a bound against `e`, which proves an index of a
-slice, as [Slices](#slices) gives.
+variable. A local `e`, such as a parameter or `len(s)`, also gives `x` a
+bound against `e`, which proves an index of a slice, as
+[Slices](#slices) gives.
 
 `x` can also be the sum `a + b` of two parameters, loop variables, or
-`const` locals. The bound then holds for each `a + b` and `b + a` of the
-same type, because `a` and `b` do not change. A sum in another type, such
+locals. The bound then holds for each `a + b` and `b + a` of the same
+type, until an assignment changes `a` or `b`. A sum in another type, such
 as `widen(a) + widen(b)` of two `u8` values, wraps at another value, so
 the bound of `a + b` is not its bound. Thus a range loop that ends at the
 sum proves its variable:
@@ -370,8 +372,8 @@ main.wyst:3:16: error: the checker cannot prove that the index is less than 4
 
 ## match
 
-In an arm of a `match` on a parameter, a loop variable, or a `const` local
-`x`, `x` is at most the highest pattern of the arm, as under `if x == p`.
+In an arm of a `match` on a parameter, a loop variable, or a local `x`,
+`x` is at most the highest pattern of the arm, as under `if x == p`.
 The arm `_` gives no bound:
 
 ```wyst
@@ -536,24 +538,28 @@ main.wyst:7:16: error: the checker cannot prove that the index is less than 4
 
 ## Local variables
 
-An assignment can change a local `var`, so the checker keeps only the
-highest value of its type, and a condition or a `match` gives it no
-bound. Thus a `u8` `var` is an index of an array of 256 elements, and an
-index of a `u64` `var` needs an operator that gives a highest value, such
-as a mask:
+A local `var` keeps the highest value of its type, so a `u8` `var` is an
+index of an array of 256 elements. A condition or a `match` gives a `var`
+a bound, as it gives a `const` local, but an assignment can change the
+`var`. Thus a bound of a `var` holds at a use only when no path from the
+condition to the use assigns the `var`. The condition of `for cond {}`
+runs before each pass, so its bound holds at the start of the body:
 
 ```wyst
-fn fill(table: @var [8]u64, count: u64) {
-  var i: u64 = 0
-  for i != count {
-    store(@table[i & 7], i)
-    i += 1
+fn clear(bytes: @var []u8) {
+  var at: u64 = 0
+  for at < len(bytes) {
+    store(@bytes[at], 0)
+    at += 1
   }
 }
 ```
 
-Without the mask, a condition does not prove the index, because an
-assignment after the condition can change the local:
+When no `break` ends the loop, the false condition holds after it. Thus
+after `for n >= 8 { n -= 8 }`, `n` is at most 7.
+
+An assignment removes each bound of the `var`, so a condition before it
+does not prove the index after it:
 
 ```wyst fails
 fn mark(table: @[8]u64, start: u64) {
@@ -569,9 +575,59 @@ fn mark(table: @[8]u64, start: u64) {
 main.wyst:5:18: error: the checker cannot prove that the index is less than 8
 ```
 
-When a call passes a `u64` local `var`, the argument has no proof, so an
-index that uses the parameter gives the error at the call, as
-[Parameters and variables](#parameters-and-variables) gives.
+After an `if` or a `match`, the `var` has no bound from before the
+statement when a path through one of its blocks assigns the `var` and
+comes to the end of the statement. A path that assigns the `var` and
+then returns, breaks, or goes to the next pass does not come to the
+uses after the statement:
+
+```wyst
+fn sum(bytes: @[]u8) -> u64 {
+  var at: u64 = 0
+  var total: u64 = 0
+
+  for at < len(bytes) {
+    if load(@bytes[at]) == 0 {
+      at += 1
+      continue
+    }
+
+    total += widen(load(@bytes[at]))
+    at += 1
+  }
+
+  return total
+}
+```
+
+A pass of a loop can come after a pass that assigns the `var`. Thus in a
+loop whose body assigns the `var`, the `var` has no bound from before the
+loop, also in the condition of `for cond {}` and before the assignment in
+the body:
+
+```wyst fails
+fn mark(table: @var [8]u64, start: u64, count: u64) {
+  var i = start
+  if i >= 8 { return }
+
+  for _ in 0 ..< count {
+    store(@table[i], 1)
+    i += 1
+  }
+}
+```
+
+```text
+main.wyst:6:18: error: the checker cannot prove that the index is less than 8
+```
+
+An `undo` block runs at a later return, after which an assignment can
+have changed a `var`, so in the block, a `var` has only the highest value
+of its type.
+
+When a call passes a `u64` local `var` with no bound, the argument has no
+proof, so an index that uses the parameter gives the error at the call,
+as [Parameters and variables](#parameters-and-variables) gives.
 
 ## Slices
 
@@ -581,11 +637,11 @@ prove that `x <= y`, and that `y` is at most `N` for an array `[N]T`, or
 at most `len(a)` for a slice `a`.
 
 The length of a slice is known only at run time, so the proof is a bound
-against a local: a key is less than, or at most, the value of a local
-that is not a `var`, such as `len(s)`. A key is a parameter, a loop
-variable, a `const` local, the length of a slice, or the sum of two of
-them. The key and the local do not change, so the bound holds while they
-are in scope.
+against a local: a key is less than, or at most, the value of a local,
+such as `len(s)`. A key is a parameter, a loop variable, a local, the
+length of a slice, or the sum of two of them. The bound holds while the
+key and the local are in scope, until an assignment changes a `var` of
+them, as [Local variables](#local-variables) gives.
 
 When `n` is such a local, `for i in a ..< n` gives `i < n`, and
 `for i in a ..= n` gives `i <= n`. `i` also gets each bound of `n`. Thus
@@ -765,24 +821,6 @@ fn part(table: @[4]u8, from: u64, to: u64) -> @[]u8 {
 
 ```text
 main.wyst:3:17: error: the checker cannot prove that the start of the slice is at most its end
-```
-
-An assignment can change a `var`, so a `var` gets no bound, and no bound
-is against a `var`. Thus `@s[i]` with a `var` `i` is an error, also after
-`i < len(s)`:
-
-```wyst fails
-fn clear(bytes: @[]u8) {
-  var i: u64 = 0
-  for i < len(bytes) {
-    store(@bytes[i], 0)
-    i += 1
-  }
-}
-```
-
-```text
-main.wyst:4:18: error: the checker cannot prove that the index is less than the length of `bytes`
 ```
 
 ## Strings

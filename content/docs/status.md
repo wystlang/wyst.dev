@@ -94,9 +94,10 @@ This page lists both sides.
   in which each value other than 0 is `true`.
 - Index proofs from constants, masks and other operators, differences in
   order, the highest values of types, field widths, loads of fields with
-  a limit, range loops, conditions, `match` arms, `if` and `match` values,
-  calls, and writes, and the proofs of slices from bounds against a local
-  and lowest values.
+  a limit, range loops, conditions, also of `for cond {}` and on a local
+  `var` until an assignment, `match` arms, `if` and `match` values, calls,
+  and writes, and the proofs of slices from bounds against a local and
+  lowest values.
 - Enums as the type of bit fields, constants, parameters, locals, local
   `var`s, results, and fields of plain structs, `pub` enums, enums with
   values as the type of parameters, locals, local `var`s, results, and
