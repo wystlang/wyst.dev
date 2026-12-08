@@ -45,11 +45,15 @@ fn wait() {
 The declarations of a module share one scope. Two declarations with the
 same name are an error.
 
-A module can also read a file of data with `#[file("path")]`, whose path
-is relative to the directory of the file of the module, as
+A module can also read a file of data with `#[file("path")]`, as
 [Files of data](/docs/constants-and-variables/#files-of-data) gives. The
-file must be below the root, so a build reads no file outside it. The
-module `shell/text.wyst` reads `shell/welcome.txt`:
+path is a string literal of UTF-8 text, relative to the directory of the
+file of the module, and not an absolute path. Each name of the path must
+be equal to the name of the directory or file, also in case, as for an
+import. The canonical path of the file, which follows each link, must be
+below the root. Thus a `#[file]` constant reads no file outside the
+directory of the file that `wync build` takes. The module
+`shell/text.wyst` reads `shell/welcome.txt`:
 
 ```text shell/welcome.txt
 Welcome to Vale

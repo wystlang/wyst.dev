@@ -195,12 +195,15 @@ main.wyst:6:66: error: the literal does not name field `name`, which holds a `st
 
 `#[file("path")]` before a `string` constant or a constant table of type
 `[N]u8` gives the bytes of a file as the value, so the constant has no
-value of its own. The path is relative to the directory of the file of
-the module, and the file must be below the root, the directory of the
-file that `wync build` takes. A table needs a file of N bytes. The file
-is an input of the build, so the same sources, files, and layout give
-the same image. Thus large data, such as the masks of a font, is a file
-and not the escapes of a string literal.
+value of its own. The path is a string literal of UTF-8 text, relative
+to the directory of the file of the module, so an absolute path is an
+error. Each name of the path must be equal to the name of the directory
+or file, also in case, as for an [import](/docs/compiler/#module-paths).
+The canonical path of the file, which follows each link, must be below
+the root, the directory of the file that `wync build` takes. A table
+needs a file of N bytes. The file is an input of the build, so the same
+sources, files, and layout give the same image. Thus large data, such as
+the masks of a font, is a file and not the escapes of a string literal.
 
 The file `data/greeting.txt` holds one line:
 
@@ -231,6 +234,29 @@ const greeting_bytes: [16]u8
 
 ```text
 main.wyst:2:23: error: the file of `greeting_bytes` has 18 bytes, not 16
+```
+
+A name of the path in another case is an error, also on a file system
+that ignores case, such as the default file system of macOS:
+
+```wyst fails
+#[file("data/Greeting.txt")]
+const greeting: string
+```
+
+```text
+main.wyst:1:8: error: no file `data/Greeting.txt`
+```
+
+An absolute path is an error:
+
+```wyst fails
+#[file("/data/greeting.txt")]
+const greeting: string
+```
+
+```text
+main.wyst:1:8: error: `file` takes one relative path as a string literal, such as `#[file("masks.bin")]`
 ```
 
 ## Shared constants
