@@ -1416,7 +1416,8 @@ that holds a field with a limit is an error. Through a read-only source,
 each address is read-only, so the copy of an array that holds an `@var`
 address needs an `@var` source. The copy goes from the last byte to the
 first, so when the two arrays overlap, a target after its source gets the
-bytes that the source held before the store.
+bytes that the source held before the store, and a target before its
+source can get bytes that the store wrote.
 
 A register map is not memory, so `load` and `store` do not take the
 [address of a register map](/docs/registers/#addresses-of-register-maps).
