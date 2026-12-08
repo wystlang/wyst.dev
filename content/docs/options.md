@@ -892,7 +892,10 @@ address, a `load` of `Option<@var T>` gives
 
 A module constant of an `Option` is `.None` or `.Some(v)`, where `v` is a
 constant of a value type, an enum without values, a `#[bits]` struct, or
-a `string`. Each use gives the tag and the value, as a literal does.
+a `string`. Each use gives the tag and the value, as a literal does. A
+module constant or variable of an `Option` with no type, such as
+`const copy = port` with an `Option` constant `port`, is not implemented
+now. Give it the type, as in `const copy: Option<u16> = port`.
 
 A module variable can hold each `Option` that memory holds. A variable of
 an `Option` other than an `Option` of an address has the layout of the
@@ -965,9 +968,9 @@ A module variable of an `Option` of an address is one word, and its first
 value is `.None`, as
 [Addresses in memory](/docs/addresses/#addresses-in-memory) gives.
 
-The value of an address constant is `bitcast` of a `u64` constant, and a
-slice is never a constant, so a module constant of an `Option` of an
-address or of a slice is an error:
+A slice is never a constant, so a module constant of an `Option` of a
+slice is an error. A module constant of an `Option` of an address is not
+implemented now:
 
 ```wyst fails
 struct Record {
@@ -978,7 +981,7 @@ const no_record: Option<@Record> = .None
 ```
 
 ```text
-main.wyst:5:18: error: a module constant of an `Option` of an address is an error, because the value of an address constant is `bitcast` of a `u64` constant
+main.wyst:5:18: error: a module constant of an `Option` of an address is not implemented now
 ```
 
 A module constant of an `Option` of a plain struct is not implemented
@@ -1068,6 +1071,8 @@ a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a
 `Result` of an `Option`, of a `Result`, or of a linear type, a `Result`
 parameter of a naked function, and `undo` in a function with a `Result`
 result are not implemented now. An `Option` of a plain struct in memory,
-in a module variable, and as a module constant, a value of an `Option`
-in a constant table, other than `.None` of an `Option` of an address,
-and an `Option` parameter of a naked function are not implemented now.
+in a module variable, and as a module constant, a module constant of an
+`Option` of an address, a module constant or variable of an `Option`
+with no type, a value of an `Option` in a constant table, other than
+`.None` of an `Option` of an address, and an `Option` parameter of a
+naked function are not implemented now.

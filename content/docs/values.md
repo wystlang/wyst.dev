@@ -335,9 +335,10 @@ fn tail(text: string) -> u64 {
 
 A `string` that is not a local, a parameter, a constant, or a literal,
 such as the `string` of a call, goes to a new local first, so the call
-runs one time. The compiler has no bound of the length of the `string`
-of a call, so `len(f())` and `@f()[0 ..]` are correct, and `@f()[0]`
-needs a local and a test of its length first:
+runs one time. The compiler has no bound and no lowest value of the
+length of the `string` of a call, so `len(f())` and `@f()[0 ..]` are
+correct, and `@f()[0]` and `@f()[1 ..]` need a local and a test of its
+length first:
 
 ```wyst
 fn name(dark: bool) -> string {
@@ -442,9 +443,6 @@ that is not in an `Option` is not implemented now. Only a constant table
 holds a `string` in memory, so a module variable, a field of a struct that
 is not the type of a constant table, and an address of memory that holds
 a `string`, such as `@string`, are errors, also of an `Option<string>`.
-`@s[i]` and `@s[x ..]` take a `string` local, parameter, constant, or
-literal, so a byte or a slice of the `string` of a call, such as
-`@f()[1 ..]`, is not implemented now: `const s = f()` comes first.
 `string` takes no type arguments, so `string<u8>` is an error too:
 
 ```wyst fails

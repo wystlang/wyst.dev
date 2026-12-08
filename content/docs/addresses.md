@@ -533,12 +533,11 @@ and the address, so `const next = load(@link.next)` loads it one time.
 gives. With `.None`, as in `load(@link.next) == .None`, they read only the
 word.
 
-A module constant of an `Option` of an address is an error, because the
-value of an address constant is `bitcast` of a `u64` constant, as
+A module constant of an `Option` of an address is not implemented now, as
 [Option constants and variables](/docs/options/#option-constants-and-variables)
 gives. A value other than `.None` in a constant table or as the first
 value of a module variable, `#[big_endian]` and `#[below(n)]` before such
-a field, and an `asm` input or output of it are not implemented now.
+a field, and an `asm` input or output of it are also not implemented now.
 
 Memory and a module variable never hold a slice or the
 [address of a register map](/docs/registers/#addresses-of-register-maps).
@@ -1455,7 +1454,8 @@ The `asm` blocks of a naked function, and an `asm` block that does not
 return, name physical registers, so they can read the parameters of the
 function in their registers and store through them. Thus a naked
 function, and a function with such a block, take each address and slice
-parameter as `@var`, and a `string` parameter is an error.
+parameter as `@var`, and a `string` parameter is an error. Each of these
+rules also holds in an `Option` and in a `Result`.
 
 ## load and store
 

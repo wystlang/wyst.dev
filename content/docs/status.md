@@ -81,7 +81,8 @@ This page lists both sides.
   the checks that `store`, an `asm` line that stores, and `bitcast` to a
   `u64` take only an `@var`, and that a naked function, and a function
   with an `asm` block that does not return, take each address and slice
-  parameter as `@var` and refuse a `string` parameter.
+  parameter as `@var` and refuse a `string` parameter, each also in an
+  `Option` or a `Result`.
 - `bitcast` of a `u64` to an address, with the checks that a function makes
   only the address of a type of its module, that a function of `.el0`
   makes only the address of a register map of its module, and that the
@@ -187,11 +188,12 @@ kernel needs it:
 | A bound of a difference against a local, such as `len(s) - 1` against `len(s)` for `@s[len(s) - 1]` | Put the difference in a `const` local, and test it: `if at >= len(s) { return }`. |
 | `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
 | `undo` in a block of an `if` or `match` value | Declare the name in a block of an `if` or `match` statement, and `return` there. |
-| A module constant of an `Option` of a plain struct, and an `Option` parameter of a naked function | Use a local `const`, or unwrap the `Option` with `else`, `?`, or `match`. |
+| A module constant of an `Option` of a plain struct or of an address, and an `Option` parameter of a naked function | Use a local `const`, or unwrap the `Option` with `else`, `?`, or `match`. |
+| A module constant or variable of an `Option` with no type, such as `const copy = port` with an `Option` constant `port` | Give it the type, as in `const copy: Option<u16> = port`. |
 | A value of an `Option` in a constant table, other than `.None` of an `Option` of an address | Refused. |
 | `in xN` on a parameter or a local, such as `a: u64 in x0` | Use an `asm` input `name in xN = value`. |
 | Named arguments of a function, such as `g(a = 1)` | Give the arguments in order. |
-| `string` as the type of a local `var` that is not in an `Option`, and a `string` parameter of the entry, also in an `Option` | Use a local `const`, an `Option<string>` local `var`, a parameter of a function that a call starts, or a result. |
+| `string` as the type of a local `var` that is not in an `Option`, and a `string` parameter of the entry, also in an `Option` or a `Result` | Use a local `const`, an `Option<string>` local `var`, a parameter of a function that a call starts, or a result. |
 | A `string` in a module variable, in a struct that is not the type of a constant table, or at an address, such as `@string`, also in an `Option` | Refused. Only a constant table holds a `string` in memory. A record keeps the bytes of its text in an array, with their count. |
 | A value of a struct that holds a `string`, such as `load(@names[0])` | Load each field. |
 | A `Result` in memory, a local `var` and a module variable or constant of a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a `Result` of an `Option`, of a `Result`, or of a linear type, a `Result` parameter of a naked function, and `undo` in a function with a `Result` result | Keep the `Result` in a local `const`, and unwrap it with `else`, `?`, or `match`. |
@@ -205,7 +207,7 @@ kernel needs it:
 | A plain struct with fields as a module variable or an `Option` in memory, an `Option` of a struct whose value takes 8 registers, a value of a struct with a field of another type, such as an array, a struct value in a naked function, and `@` of a struct local or parameter | Use a local `const` or the address of the struct. |
 | A local `var` or an `Option` of a struct with no fields, and an argument of it that is a call or an `if` or `match` value | Use a local `const`. |
 | A value of a plain struct or of a `#[bits]` struct that is not `pub`, also of a struct with no fields and in an `Option`, as a parameter or a result of a `pub` function, and a `pub` constant or constant table of such a struct | Make the struct `pub`. |
-| A field of a `pub` struct whose type is a plain struct or a `#[bits]` struct that is not `pub`, or an array of one | Make the struct of the field `pub`. |
+| A field of a `pub` struct whose type is a plain struct or a `#[bits]` struct that is not `pub`, an array of one, or an `Option` of such a `#[bits]` struct | Make the struct of the field `pub`. |
 | A parameter of a struct with no fields or of a linear type in a naked function | Refused. |
 | A parameter of fewer than 64 bits of the entry or of a naked function: a `u8`, `u16`, or `u32`, an enum, or a `#[bits]` struct, and a parameter of the entry of a plain struct with such a field, of an `Option` of such a type, or of an enum with such a value of a variant | Take a `u64`, and narrow it, such as with `truncate`, in a function that is not naked. |
 | A field of a plain struct of another type, such as a slice | A field is `bool`, `u8` to `u64`, `i8` to `i64`, an enum, a plain struct, a `#[bits]` struct, an address of an integer or of a plain struct, an `Option` of one of these other than an enum with values or a plain struct, or an array of them. |

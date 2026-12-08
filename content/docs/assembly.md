@@ -754,7 +754,8 @@ compiler needs a register after these blocks. Each input of these blocks
 needs `in xN`, these blocks have no address input, and they have no
 output. A line can read a parameter of the function in its register and
 store through it, so the function takes each address and slice parameter
-as `@var`, and a `string` parameter, also in an `Option`, is an error:
+as `@var`, also in an `Option` or a `Result`, and a `string` parameter,
+also in an `Option` or a `Result`, is an error:
 
 ```wyst fails
 fn halt(record: @u64) -> never {
