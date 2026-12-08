@@ -333,11 +333,12 @@ main.wyst:3:3: error: this statement is not reachable
 or a [struct with no fields](/docs/structs/#structs-with-no-fields)
 makes its type linear. A value of a linear type stands for a duty that the
 program must do, such as the end of an interrupt that it acknowledged. No
-path that returns can drop the value: each path gives it to an `xfer`
-parameter or to `return`, or the module that declares the type consumes
-it with `_ = v`. A path that calls a `never` function, or that ends in
-an [`asm -> never` block](/docs/assembly/#blocks-that-do-not-return),
-keeps it with no error.
+path can drop the value: each path gives it to an `xfer` parameter or to
+`return`, or the module that declares the type consumes it with `_ = v`.
+This is also true for a path that ends at a call of a `never` function or
+in an [`asm -> never` block](/docs/assembly/#blocks-that-do-not-return):
+the code that runs next does not do the duty of the value. Only a path to
+`trap()`, which stops the program, keeps the value with no error.
 
 ```wyst
 #[bits]
@@ -389,8 +390,9 @@ dead: in `return v` and `return .Some(v)`, at the end of a block of an
 `xfer` parameter without `xfer`. `v.F` reads a field and keeps `v`.
 
 A path that keeps the value to a `return`, to a `break` or `continue`
-that leaves its block, or to the end of its block or function, drops it,
-which is an error:
+that leaves its block, to the end of its block or function, or to a call
+of a `never` function other than `trap()` or an `asm -> never` block,
+drops it, which is an error:
 
 ```wyst fails
 #[bits]
@@ -421,10 +423,51 @@ fn handle(stop: bool) {
 main.wyst:18:5: error: this path drops linear local `interrupt`
 ```
 
+Here the path through the call of `idle` does not end the interrupt:
+
+```wyst fails
+#[bits]
+linear struct Interrupt: u16 {
+  NUMBER: u16 at 0..=15
+}
+
+fn acknowledge() -> Option<Interrupt> {
+  return .Some({ NUMBER = 30 })
+}
+
+fn end(interrupt: xfer Interrupt) {
+  _ = interrupt
+}
+
+fn idle() -> never {
+  for {
+    asm {
+      wfi
+    }
+  }
+}
+
+fn handle(stop: bool) -> never {
+  const interrupt = acknowledge() else { idle() }
+
+  if stop {
+    idle()
+  }
+
+  end(xfer interrupt)
+  idle()
+}
+```
+
+```text
+main.wyst:26:5: error: this call does not return, so it drops linear local `interrupt`
+```
+
 The call takes `v` only after its last argument, as the code does. Thus
-a later argument cannot use `v`, and a `?`, a `return`, a `break`, or a
-`continue` in a later argument, also in a call in that argument, keeps
-`v`. Here the path through `?` drops the interrupt:
+a later argument cannot use `v`, and a `?`, a `return`, a `break`, a
+`continue`, or a call of a `never` function in a later argument, also in
+a call in that argument, keeps `v`. Here the path through `?` drops the
+interrupt:
 
 ```wyst fails
 #[bits]
@@ -464,10 +507,10 @@ main.wyst:21:21: error: this path drops linear local `interrupt`
 
 A call, a literal, or an `if` or `match` value as the argument of an
 `xfer` parameter also goes to the call only after the last argument.
-Thus a `?`, a `return`, a `break`, or a `continue` in a later argument
-that leaves the call drops the value, which is an error. A `break` or
-`continue` of a loop in the argument stays in the call, so it is
-correct. Here the path through `?` drops the interrupt of `timer()`:
+Thus a `?`, a `return`, a `break`, a `continue`, or a call of a `never`
+function other than `trap()` in a later argument that leaves the call
+drops the value, which is an error. A `break` or `continue` of a loop in
+the argument stays in the call, so it is correct. Here the path through `?` drops the interrupt of `timer()`:
 
 ```wyst fails
 #[bits]
@@ -637,9 +680,11 @@ the value for the call. The argument is a linear local or parameter
 without `xfer`, and the caller keeps it, so a path after the call can use
 it. The function can read the fields of the value and lend it again, but
 it cannot consume it, give it to an `xfer` parameter other than of a
-`never` function, or return it, and the end of the function does not
-drop it. A [struct with no fields](/docs/structs/#structs-with-no-fields)
-has no bytes, so a linear one is a proof that takes no register, such as
+`never` function, or return it. The function does not own the value, so
+the end of the function and a path to a call of a `never` function do
+not drop it. A
+[struct with no fields](/docs/structs/#structs-with-no-fields) has no
+bytes, so a linear one is a proof that takes no register, such as
 the proof that the CPU holds a lock:
 
 ```wyst

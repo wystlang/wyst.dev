@@ -62,7 +62,9 @@ This page lists both sides.
 - Linear `#[bits]` structs and linear structs with no fields, which only
   the declaring module makes with a literal and consumes, `xfer`
   parameters, which take a linear value, parameters that lend it, and
-  `undo` blocks that give it away.
+  `undo` blocks that give it away. Each path gives a linear value away,
+  also a path that ends at a call of a `never` function other than `trap`
+  or in an `asm -> never` block.
 - Plain structs, struct values and structs with no fields as the type of
   parameters, local constants, and results, local `var`s of struct
   values, struct values in an `Option`, in a `Result`, and in a field of
@@ -184,7 +186,7 @@ kernel needs it:
 | `match` on a value that is not a `uN`, an enum, an `Option`, or a `Result`, such as an `i32`, and a pattern in `.V(p)` other than a new local or `_`, such as `.Row(0)` | Refused. A `match` on a `uN`, an enum, also with values, an `Option`, or a `Result` works. Compare the value with `==`, as in `x == .Row(0)`, or give the value of `.V(v)` to a local, and compare it. |
 | A range loop on signed values, such as `i32` values | Use a `for cond {}` loop on a local `var`. |
 | A variant with a value as the left operand of `==` or `!=`, such as `.Some(v) == x` | Write `x == .Some(v)`. A variant without a value, such as `.None`, can be either operand. |
-| A left operand without a type of its own, such as `widen(end(xfer v))`, that gives a linear value away or consumes it, as `_ = v` does, or that has a `?`, a `return`, or a `break` or `continue` that leaves it, in a comparison, in the value of a `const` without a type, or as the start of a range | Give its value to a local with a type first, as in `const n: u32 = widen(end(xfer v))`. |
+| A left operand without a type of its own, such as `widen(end(xfer v))`, that gives a linear value away or consumes it, as `_ = v` does, or that has a `?`, a `return`, a `break` or `continue` that leaves it, a call of a `never` function other than `trap`, or an `asm -> never` block, in a comparison, in the value of a `const` without a type, or as the start of a range | Give its value to a local with a type first, as in `const n: u32 = widen(end(xfer v))`. |
 | A `match` value of a slice, also in a block of an `if` value | `return` the value in each block of a `match` statement. |
 | `for x in` a slice or an array of a type other than a `bool`, an integer, an enum without values, a `#[bits]` struct, an address, or a `string`, such as a plain struct, an enum with values, or an `Option` | Use `for i in 0 ..< len(s)` and `@s[i]`. |
 | A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value, such as a `string` that is not in an `Option`, or a `Result` | Use a `const`, put the `string` in an `Option`, or unwrap the `Result` with `else`, `?`, or `match`. |
@@ -205,7 +207,6 @@ kernel needs it:
 | `mut`, a `linear` plain struct with fields, and a `linear` enum | Refused. |
 | An `Option` local or parameter of a linear type, and a `match` on such an `Option` | Unwrap the `Option` at the call with `else` or `?`. |
 | A local `var`, a module constant, and memory of a linear type | Keep the value in a local `const` or a parameter. |
-| The check of a linear value on a path that ends at a call of a `never` function other than `trap`, or at an `asm` block with the output `never` | No error: the path keeps the value. |
 | Devices and the vector table of another module, and `pub` on a device | A module uses only the `pub` functions, constants, plain structs, `#[bits]` structs, register maps, enums, and system registers, and `@m.f` of the `pub` functions of another module. |
 | A plain struct with fields as a module variable or an `Option` in memory, an `Option` of a struct whose value takes 8 registers, a value of a struct with a field of another type, such as an array, a struct value in a naked function, and `@` of a struct local or parameter | Use a local `const` or the address of the struct. |
 | A local `var` or an `Option` of a struct with no fields, and an argument of it that is a call or an `if` or `match` value | Use a local `const`. |
