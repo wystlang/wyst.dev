@@ -369,8 +369,9 @@ fn start_cpu(target: u64, entry: u64) {
 ```
 
 An `hvc` or an `svc` can change `x0` to `x17`, as a call can. The compiler
-keeps no value in these registers from one statement to the next in such a
-function, so this is safe.
+keeps no value in these registers while the block runs, so this is safe:
+each home that holds a value at the block is in `x19` to `x28` or in a
+stack slot, as [Registers](/docs/code-generation/#registers) gives.
 
 ## Immediates
 

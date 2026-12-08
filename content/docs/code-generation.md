@@ -33,20 +33,20 @@ fn init() {
 `objdump -d hello.elf` shows its machine code:
 
 ```text
-40080064: d2a1200b  mov   x11, #0x9000000
-40080068: b900317f  str   wzr, [x11, #0x30]
-4008006c: b9401969  ldr   w9, [x11, #0x18]
-40080070: 371fffe9  tbnz  w9, #0x3, 0x4008006c
-40080074: b9002d7f  str   wzr, [x11, #0x2c]
-40080078: d28001a9  mov   x9, #0xd
-4008007c: b9002569  str   w9, [x11, #0x24]
-40080080: d2800029  mov   x9, #0x1
-40080084: b9002969  str   w9, [x11, #0x28]
-40080088: d2800e09  mov   x9, #0x70
-4008008c: b9002d69  str   w9, [x11, #0x2c]
-40080090: d2802029  mov   x9, #0x101
-40080094: b9003169  str   w9, [x11, #0x30]
-40080098: d65f03c0  ret
+4008006c: d2a1200b  mov   x11, #0x9000000
+40080070: b900317f  str   wzr, [x11, #0x30]
+40080074: b9401969  ldr   w9, [x11, #0x18]
+40080078: 371fffe9  tbnz  w9, #0x3, 0x40080074
+4008007c: b9002d7f  str   wzr, [x11, #0x2c]
+40080080: d28001a9  mov   x9, #0xd
+40080084: b9002569  str   w9, [x11, #0x24]
+40080088: d2800029  mov   x9, #0x1
+4008008c: b9002969  str   w9, [x11, #0x28]
+40080090: d2800e09  mov   x9, #0x70
+40080094: b9002d69  str   w9, [x11, #0x2c]
+40080098: d2802029  mov   x9, #0x101
+4008009c: b9003169  str   w9, [x11, #0x30]
+400800a0: d65f03c0  ret
 ```
 
 - The UART base goes in `x11` one time, because the function uses it more
@@ -67,20 +67,98 @@ fn init() {
 | `x0` | A value result or an address result. |
 | `x0` to `x7` | A struct result: `xk` is field k, in the order of the declaration. |
 | `x0`, `x1` | An `Option` result: `x0` is 0 for `.None` and not 0 for `.Some`, 1 for `.Some(v)`, and `x1` is the value of `.Some`. The result of an enum with values: `x0` is the tag, and `x1` is the value of the variant. A slice result: `x0` is the address, and `x1` is the length. |
-| `x9` to `x17` | Expression values: `x9` at depth 0, `x10` at depth 1, and so on. An expression deeper than `x17` is an error. |
+| `x9` to `x17` | Expression values: `x9` at depth 0, `x10` at depth 1, and so on. An expression deeper than `x17` is an error. Also the homes that hold no value at a call. |
 | `x18` | Not used. |
-| `x19` to `x28` | Homes of locals, loop values, and values that wait while a call runs, which a callee saves. |
+| `x19` to `x28` | Homes of locals, loop values, and values that wait while a call runs. A callee saves them, so a home there keeps its value at a call. |
 | `x29`, `x30` | The frame pointer and the return address. |
 
-Each local has a home. In a function without a `bl`, the homes can take
-the scratch registers above the deepest expression and above the operands
-of its `asm` blocks. An `asm` block with a line that can go to an
-exception handler, such as `svc` or `hvc`, can change each scratch
-register, so a function with one keeps no home there. Then they take `x19` to `x28`, and the others are 8-byte stack
-slots. The homes that the code uses most get the registers first: each
-read and each write of a home counts 8 to the power of the loops around
-it. Thus the locals of an inner loop are in registers before a local that
-the code uses one time.
+Each local has a home, and so do the end of a range loop and the cursor
+and the end of a string loop. A home holds a value only in a part of the
+code, and another home can take its place after that part:
+
+- The home of a local holds its value in the span of the local: from the
+  statement that gives the local its first value to the last statement
+  that reads or writes it, in the innermost block that has each of these
+  statements. A loop in that block that reads the local is one statement,
+  so the home holds the value in each pass.
+- The home of a parameter holds its value from the entry to the last
+  statement that reads the parameter.
+- The home of a value that waits while a call runs is free after its
+  statement. The homes of a loop are free after the loop, and the homes
+  of a copy of an inline body are free after the copy.
+
+The places of the homes are the scratch registers, `x19` to `x28`, and
+8-byte stack slots. A `bl` can change each scratch register, and so can
+an `asm` block with a line that can go to an exception handler, such as
+`svc` or `hvc`. Thus a home takes a scratch register only when it holds
+no value at a `bl` and at such a block. It takes the lowest free scratch
+register above the registers that the expressions and the `asm` blocks
+use while the home holds a value. The code of the first value of a local
+does not count: the home of `const x = f()` holds no value at that `bl`.
+Each other home takes the next register from `x19`, after the registers
+there of the `asm` blocks, and then a stack slot. In a function without a
+`bl` and without such a block, each home can be a scratch register.
+
+The homes that the code uses most get the places first: each read and
+each write of a home counts 8 to the power of the loops around it. A use
+in a block of an `if` or of a `match` counts half for each such block
+around it, because the block runs only on some paths. Thus the locals of
+an inner loop are in registers before a local that the code uses one
+time.
+
+```wyst
+var total: u64 = 0
+
+fn same(value: u64) -> u64 {
+  total += value
+  return value
+}
+
+fn chain(a: u64, b: u64) -> u64 {
+  const first = same(a)
+  const second = same(b) + first
+  const third = same(second)
+  const last = same(third) + second
+  return last * last
+}
+```
+
+```text
+40080020: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080024: 910003fd  mov   x29, sp
+40080028: a9bf53f3  stp   x19, x20, [sp, #-16]!
+4008002c: a9bf7ff5  stp   x21, xzr, [sp, #-16]!
+40080030: aa0103f5  mov   x21, x1
+40080034: 9400000f  bl    0x40080070
+40080038: aa0003f3  mov   x19, x0
+4008003c: aa1503e0  mov   x0, x21
+40080040: 9400000c  bl    0x40080070
+40080044: 8b130014  add   x20, x0, x19
+40080048: aa1403e0  mov   x0, x20
+4008004c: 94000009  bl    0x40080070
+40080050: aa0003f3  mov   x19, x0
+40080054: 94000007  bl    0x40080070
+40080058: 8b14000b  add   x11, x0, x20
+4008005c: 9b0b7d60  mul   x0, x11, x11
+40080060: a8c17ff5  ldp   x21, xzr, [sp], #16
+40080064: a8c153f3  ldp   x19, x20, [sp], #16
+40080068: a8c17bfd  ldp   x29, x30, [sp], #16
+4008006c: d65f03c0  ret
+```
+
+`first` is in `x19` and `second` in `x20`. No statement after the second
+one reads `first`, so `third` takes `x19`. No call comes after the code of
+the first value of `last`, so `last` is in the scratch register `x11`,
+and the function saves no register for it.
+
+A read of a home in a stack slot is one `ldr` to a scratch register, and
+a write is one `str`. After the `ldr` or the `str`, the register holds a
+copy of the slot, and the next read of the slot uses the copy, with no
+`ldr`. A copy ends at an instruction that can write its register, at a
+label, at a call, and at an `asm` block.
+
+A `mov` of a register A to a register B directly after the `mov` of B to
+A is not in the code, because B has the value already.
 
 A call can change `x0` to `x17`. Thus in `load(p) + f()`, the value of
 `load(p)` waits in a home while `f` runs, and so does each argument before
@@ -285,7 +363,14 @@ its register. A call of a naked function puts its arguments in `x0` to
 return.
 
 An operation on a `uN` value with N below 64 clears the bits above N after
-`+`, `-`, `*`, `~`, and `<<`.
+`+`, `-`, `*`, `~`, and `<<`, with one `ubfx`. `+`, `*`, and `<<` by a
+constant have no `ubfx` when the result cannot have a set bit above N.
+The compiler knows the number of bits that holds a value from its
+instructions: the size of a load or of a device register read, the bits
+of a constant, the width of a field, and the bits that `>>` by a constant
+or `&` leaves. A sum has at most one bit more than its wider operand, and
+a product at most the bits of its two operands together. Thus, for the
+`u8` loads `a` and `b`, the `u16` sum `widen(a) + widen(b)` is one `add`.
 
 ## Frames
 
@@ -324,14 +409,23 @@ can change it. The other parameters and locals get
 new homes in each copy. The homes of a copy are free after it, and so are
 the homes of a loop after the loop, so the next copy takes them.
 
-The value of a copy is in `x0`, or in `x0` to `x7`, as the result of a
-call is, with one exception. When the last statement of the body is its one `return`, and
-it gives a parameter whose argument is a local, or such a `const`, the
-value of the copy is the home of that local, as the value of the local
-is, and that `return` makes no code. Each other `return` puts its value
-in `x0` and branches to the end of the copy, but a `return` at the end
-of the copy needs no branch. Thus a copy of
-`keep` makes no instruction:
+When the last statement of the body is its one `return`, the value of
+that `return` is the value of the copy, and the `return` makes no branch.
+The code of the value puts it in the register that the value of the call
+goes to: the home of the local of a `const`, a `var`, or an assignment,
+the register of an argument, or `x0` for a `return`. Thus
+`const s = square(a)`, with the body `return x * x`, is one `mul` to the
+home of `s`. A value that is a local, of the body or of the caller, is in
+the register of its home, with no `mov`. A value of two or more registers
+is in `x0` to `x7`, as the result of a call is.
+
+A body with a `return` before its last statement puts the value of each
+`return` in one register, and each `return` but the last then branches to
+the end of the copy. For a result of one register, that register is the
+home of the local, the register of the argument, or `x0`, as above. Else
+the value is in `x0` to `x7`.
+
+Thus a copy of `keep` makes no instruction:
 
 ```wyst
 #[bits]
@@ -414,20 +508,21 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 
 | Source | Machine code |
 | --- | --- |
-| A constant | One `movz`, then one `movk` for each other halfword that is not 0. Or `movn` and `movk`, when more halfwords are `0xffff`. |
+| A constant | One `movz`, then one `movk` for each other halfword that is not 0. Or `movn` and `movk`, when more halfwords are `0xffff`. A register that holds the constant already gives it with no instruction, as [Constants in registers](#constants-in-registers) gives. |
 | An operator on literals and module constants | No code of its own: the compiler computes the result, which is one constant. A constant condition keeps its branch: `mov`, then `cbz` or `cbnz`. |
 | A register `read` or `write` | One `ldrb`, `ldrh`, `ldr`, `strb`, `strh`, or `str` with a base register and the offset. A device base that the function uses only one time adds the code of a constant. A device of an array adds one shifted `add` for the index, and a register of a bank adds one shifted `add` for its index. A big-endian register adds one `rev16` or `rev`, except in a write of a constant, which the compiler reverses itself. |
 | A system register `read` or `write` | One `mrs` or `msr`. |
-| A field read | One `ubfx`. A field at bit 0 that fills its value adds no code: a field of 64 bits, or `VALUE: u32 at 0..=31` in a `u32` register. |
+| A field read | One `ubfx`. A field at bit 0 that fills its value adds no code: a field of 64 bits, `VALUE: u32 at 0..=31` in a `u32` register, or a field of N bits of a value that has no set bit above N. |
 | A field write | One `lsl` or `orr` for each field value that is not a constant. The fixed fields and the constant values make one constant. One `orr` adds it when it fits in the instruction. If it does not fit, the code of the constant and one `orr` add it. A write of only constants is one constant. |
 | `load`, `store` | One `ldrb`, `ldrh`, `ldr`, `strb`, `strh`, or `str`, which takes a part of its address, as [Addresses of loads and stores](#addresses-of-loads-and-stores) gives. A big-endian field adds one `rev16` or `rev`, except in a store of a constant, which the compiler reverses itself. At an [address constant](/docs/addresses/#address-constants), the compiler adds the offset to the constant. An index of an element whose size is not a power of two adds `mov` and `mul`. |
 | `widen`, `bitcast` | No code. |
-| `truncate` | One `ubfx`. |
-| `x * 2^k` | One `lsl`, and one `ubfx` for a type below 64 bits. |
+| `truncate` | One `ubfx`. No code when the value has no set bit above the new width: `truncate` of `x >> 32` to a `u32` is only the `lsr`. No code for the value of a store, which writes only the low bytes of its register. |
+| `x * 1`, `1 * x`, `x / 1` | No code. The value is `x`, in its register. |
+| `x * 2^k` | One `lsl`, and one `ubfx` for a type below 64 bits, when the result can have a set bit above the type. |
 | `x / 2^k` | One `lsr`. |
-| `a << k`, `a >> k` | One `lsl` or `lsr` for a constant `k`, or one `lslv` or `lsrv` for another `k`. `<<` adds one `ubfx` for a type below 64 bits. |
+| `a << k`, `a >> k` | One `lsl` or `lsr` for a constant `k`, or one `lslv` or `lsrv` for another `k`. `<<` adds one `ubfx` for a type below 64 bits, when the result can have a set bit above the type. |
 | `x % 2^k`, for `k` above 0 | One `and`. |
-| `x / c`, `x % c` for another constant `c` | The code of the constant `c`, then `udiv`, and `msub` for `%`. |
+| `x / c`, `x % c` for another constant `c` that is not 0 | A product in place of the division: the code of a constant multiplier, one `umulh`, and one `lsr` for most `c`. An even `c` can add one `lsr` before the `umulh`. `%` adds the code of the constant `c` and one `msub`. When no multiplier of 64 bits gives the quotient for each value of `x`, the code is the constant `c` and `udiv`: `x / 7` of a `u64` is `udiv`, and `x / 7` of a `u32` load is one `umulh`. |
 | `x / y`, `x % y` for a `y` that is not a constant | `cbnz` on `y` over a `brk #0`, which traps for 0, then `udiv`, and `msub` for `%`. |
 | `-x` | One `sub` from `xzr`, and one `ubfx` for a type below 64 bits. |
 | `~x` | One `mvn`, and one `ubfx` for a type below 64 bits. |
@@ -443,12 +538,69 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | `trap()` | `brk #0`. |
 | A string, a function address, or a section symbol | `adrp` and `add`. A `string` value is the address of the `u64` length of the string, which its bytes follow, so it is one register. `len(s)` is one `ldr` from the value of `s`, and `@s[i]` adds `i + 8` to it. A slice of a string takes two registers: `@s[x ..< y]` is the value of `s` plus `x + 8`, and `y - x`. `.rodata` keeps one copy of equal string literals. `len` of a literal is a constant, with no `ldr`, and `@"text"[x ..]` is the address of the literal plus 8, then plus `x`, and the constant 4 less `x`. |
 | A module variable | `adrp` and one load or store. |
-| `v += x`, `v -= x` | `adrp` and one load, `add` or `sub` (and a `ubfx` for a type below 64 bits), then `adrp` and one store. |
+| `v += x`, `v -= x` | `adrp` and one load, `add` or `sub` (and a `ubfx` for a type below 64 bits, when the result can have a set bit above the type), then `adrp` and one store. |
 
 A constant operand goes in the instruction when it fits, such as a value
 below 4096 for `add`, `sub`, and `cmp`. A `tbz` or a `tbnz` reaches only 32
 KiB, so a condition on a one-bit field, or on one bit of a value, is an
 error when its `if` body or loop body is longer than 32 KiB.
+
+## Constants in registers
+
+After the instructions that build a constant, their register holds a
+copy of the constant. In straight code, the next use of the constant
+takes the copy and builds nothing. A copy ends at an instruction that can
+write its register, at a label, at a call, and at an `asm` block. A
+constant of one instruction whose value must be in a given register, as
+an argument in `x0`, is built there, because a `mov` from the copy saves
+no instruction.
+
+A constant that the code builds in a loop can have a home in a register,
+as a local has. The constants take the registers with the other homes,
+by the instructions that each home saves. A constant gets no stack slot.
+The code builds the constant one time, before the outermost loop that
+uses it, and each pass reads the home:
+
+```wyst
+const prime: u64 = 0x0100_0000_01b3
+
+fn mix(seed: u64, count: u64) -> u64 {
+  var value = seed
+
+  for i in 0 ..< count {
+    value = (value ^ i) * prime
+  }
+
+  return value / 1000
+}
+```
+
+```text
+40080020: aa0003ec  mov   x12, x0
+40080024: d280366d  mov   x13, #0x1b3
+40080028: f2c0200d  movk  x13, #0x100, lsl #32
+4008002c: d280000b  mov   x11, #0x0
+40080030: aa0103ee  mov   x14, x1
+40080034: 14000004  b     0x40080044
+40080038: ca0b0189  eor   x9, x12, x11
+4008003c: 9b0d7d2c  mul   x12, x9, x13
+40080040: 9100056b  add   x11, x11, #0x1
+40080044: eb0e017f  cmp   x11, x14
+40080048: 54ffff83  b.lo  0x40080038
+4008004c: d343fd80  lsr   x0, x12, #3
+40080050: d29ef9ea  mov   x10, #0xf7cf
+40080054: f2bc6a6a  movk  x10, #0xe353, lsl #16
+40080058: f2d374aa  movk  x10, #0x9ba5, lsl #32
+4008005c: f2e4188a  movk  x10, #0x20c4, lsl #48
+40080060: 9bca7c00  umulh x0, x0, x10
+40080064: d344fc00  lsr   x0, x0, #4
+40080068: d65f03c0  ret
+```
+
+`prime` is in `x13`, so a pass of the loop has no `mov` and no `movk`.
+`mix` has no `bl`, so each home is a scratch register. `value / 1000` is
+one `lsr` by 3, one `umulh` with the constant in `x10`, and one `lsr` by
+4.
 
 ## Addresses of loads and stores
 
