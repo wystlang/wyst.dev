@@ -338,7 +338,8 @@ path can drop the value: each path gives it to an `xfer` parameter or to
 This is also true for a path that ends at a call of a `never` function or
 in an [`asm -> never` block](/docs/assembly/#blocks-that-do-not-return):
 the code that runs next does not do the duty of the value. Only a path to
-`trap()`, which stops the program, keeps the value with no error.
+`trap()`, which stops the program, and a path into a `for {}` without a
+`break`, which does not end, keep the value with no error.
 
 ```wyst
 #[bits]
@@ -465,9 +466,9 @@ main.wyst:26:5: error: this call does not return, so it drops linear local `inte
 
 The call takes `v` only after its last argument, as the code does. Thus
 a later argument cannot use `v`, and a `?`, a `return`, a `break`, a
-`continue`, or a call of a `never` function in a later argument, also in
-a call in that argument, keeps `v`. Here the path through `?` drops the
-interrupt:
+`continue`, a call of a `never` function, or an `asm -> never` block in a
+later argument, also in a call in that argument, keeps `v`. Here the path
+through `?` drops the interrupt:
 
 ```wyst fails
 #[bits]
@@ -507,10 +508,11 @@ main.wyst:21:21: error: this path drops linear local `interrupt`
 
 A call, a literal, or an `if` or `match` value as the argument of an
 `xfer` parameter also goes to the call only after the last argument.
-Thus a `?`, a `return`, a `break`, a `continue`, or a call of a `never`
-function other than `trap()` in a later argument that leaves the call
-drops the value, which is an error. A `break` or `continue` of a loop in
-the argument stays in the call, so it is correct. Here the path through `?` drops the interrupt of `timer()`:
+Thus a `?`, a `return`, a `break`, a `continue`, a call of a `never`
+function other than `trap()`, or an `asm -> never` block in a later
+argument that leaves the call drops the value, which is an error. A
+`break` or `continue` of a loop in the argument stays in the call, so it
+is correct. Here the path through `?` drops the interrupt of `timer()`:
 
 ```wyst fails
 #[bits]

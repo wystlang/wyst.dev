@@ -22,8 +22,8 @@ These properties together are the reason for the language:
   is proved. Each `bitcast` marks a fact that the program trusts.
 - **Linear resources.** A `linear` value cannot leave a path without the
   declaring module consuming it, also a path that ends at a call of a
-  `never` function other than `trap`. Thus the compiler refuses a path
-  that forgets the end-of-interrupt write, as
+  `never` function other than `trap` or at an `asm -> never` block. Thus
+  the compiler refuses a path that forgets the end-of-interrupt write, as
   [Linear values](/docs/functions/#linear-values) shows.
 - **Typed registers.** Register maps, devices, and system registers are
   declarations that the compiler understands.
