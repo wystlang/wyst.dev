@@ -31,10 +31,10 @@ This page lists both sides.
   `<<`, `>>`, unary `-`, `~`, `!`, `&&`, `||`, and the six comparisons.
   `==` and `!=` also compare two values of an enum, also with values, two
   addresses of one target type, and two `Option` values.
-- Functions with up to 8 parameters in 8 registers, value, struct, and
-  `Option` results, `never`, and `#[inline]`. A struct value takes one
-  register for each field, and a struct with no fields takes no
-  register. A call result is an operand, an argument, or the value of an
+- Functions with up to 8 parameters in 8 registers, value, struct,
+  `Option`, and `Result` results, `never`, and `#[inline]`. A struct
+  value takes one register for each field, and a struct with no fields
+  takes no register. A call result is an operand, an argument, or the value of an
   assignment.
 - `if` with `else` and `else if`, `match` on an integer, an enum, or an
   enum with values, with `.V(v)` patterns, `if`
@@ -48,6 +48,11 @@ This page lists both sides.
   `return value else { ... }`, `?`, `undo` blocks, which run before each
   return of `.None`, `match` with `.Some(v)` and `.None`, `==` and `!=`,
   and the check that each path reads an `Option`.
+- `Result<T, E>` results, parameters, and local constants, where `T` is a
+  type that `Option` takes and `E` is an enum without values, with
+  `.Ok(v)` and `.Err(e)`, `else` unwrap, `?`, which returns `.Err(e)` from
+  a function with a `Result` result of the same error type, `match` with
+  `.Ok(v)` and `.Err(e)`, and the check that each path reads a `Result`.
 - Linear `#[bits]` structs and linear structs with no fields, which only
   the declaring module makes with a literal and consumes, `xfer`
   parameters, which take a linear value, parameters that lend it, and
@@ -145,7 +150,7 @@ kernel needs it:
 | Form | Now |
 | --- | --- |
 | Labels and `goto` | Refused. |
-| `match` on a value that is not a `uN`, an enum, or an `Option`, such as an `i32`, and a pattern in `.V(p)` other than a new local or `_`, such as `.Row(0)` | Refused. A `match` on a `uN`, an enum, also with values, or an `Option` works. Compare the value with `==`, as in `x == .Row(0)`, or give the value of `.V(v)` to a local, and compare it. |
+| `match` on a value that is not a `uN`, an enum, an `Option`, or a `Result`, such as an `i32`, and a pattern in `.V(p)` other than a new local or `_`, such as `.Row(0)` | Refused. A `match` on a `uN`, an enum, also with values, an `Option`, or a `Result` works. Compare the value with `==`, as in `x == .Row(0)`, or give the value of `.V(v)` to a local, and compare it. |
 | A range loop on signed values, such as `i32` values | Use a `for cond {}` loop on a local `var`. |
 | A variant with a value as the left operand of `==` or `!=`, such as `.Some(v) == x` | Write `x == .Some(v)`. A variant without a value, such as `.None`, can be either operand. |
 | A left operand without a type of its own, such as `widen(end(xfer v))`, that gives a linear value away or consumes it, as `_ = v` does, or that has a `?`, a `return`, or a `break` or `continue` that leaves it, in a comparison, in the value of a `const` without a type, or as the start of a range | Give its value to a local with a type first, as in `const n: u32 = widen(end(xfer v))`. |
@@ -166,7 +171,8 @@ kernel needs it:
 | A `string` in a module variable, in a struct that is not the type of a constant table, or at an address, such as `@string` | Refused. Only a constant table holds a `string` in memory. A record keeps the bytes of its text in an array, with their count. |
 | A value of a struct that holds a `string`, such as `load(@names[0])` | Load each field. |
 | `len`, a byte, and a slice of a `string` that is not a local, a parameter, a constant, or a literal, such as `len(f())` and `@f()[1 ..]` | Put the string in a local first: `const s = f()`. |
-| `Result` and `align_of` | Refused. |
+| A `Result` in memory, a local `var` and a module variable or constant of a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a `Result` of an `Option`, of a `Result`, of a `string`, or of a linear type, a `Result` parameter of a naked function, and `undo` in a function with a `Result` result | Keep the `Result` in a local `const`, and unwrap it with `else`, `?`, or `match`. |
+| `align_of` | Refused. |
 | Methods, generics, and interfaces | Refused. |
 | `mut`, a `linear` plain struct with fields, and a `linear` enum | Refused. |
 | An `Option` local or parameter of a linear type, and a `match` on such an `Option` | Unwrap the `Option` at the call with `else` or `?`. |

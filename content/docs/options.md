@@ -1,6 +1,6 @@
 ---
 title: Optional values
-summary: Option results, parameters, locals, fields, and values, match, else blocks, and the ? operator.
+summary: Option results, parameters, locals, fields, and values, match, else blocks, the ? operator, and Result values.
 ---
 
 ## Option
@@ -662,11 +662,90 @@ Through a read-only address, a `load` of `Option<@var T>` gives
 `Option<@T>`, as
 [Read-only addresses](/docs/addresses/#read-only-addresses) gives.
 
+## Result
+
+`Result<T, E>` is a value of type `T`, or the cause of a failure. `T` is
+a type that `Option<T>` takes, and `E` is an enum without values. Its
+variants are `.Ok(value)` and `.Err(e)`. A `Result` is the type of a
+function result, of a parameter, and of a local `const`. It takes two
+registers: the tag, 0 for `Err` and 1 for `Ok`, and the value of the
+variant. `else`, `?`, and `match` take a `Result` as they take an
+`Option`, and a `Result` is must-use in the same way. `?` returns the
+`.Err(e)` of its value, so it needs a function whose result is a
+`Result` with the same error type:
+
+```wyst
+pub enum Fault: u8 {
+  Short = 1
+  Version = 2
+}
+
+fn length(header: @[]u8) -> Result<u64, Fault> {
+  if len(header) < 4 {
+    return .Err(.Short)
+  }
+
+  if load(@header[0]) != 1 {
+    return .Err(.Version)
+  }
+
+  return .Ok(len(header))
+}
+
+fn empty(header: @[]u8) -> Result<bool, Fault> {
+  const count = length(header)?
+  return .Ok(count == 4)
+}
+
+var versions: u64 = 0
+
+fn take(header: @[]u8) -> u64 {
+  match length(header) {
+    .Ok(count) { return count }
+    .Err(fault) {
+      if fault == .Version {
+        versions += 1
+      }
+      return 0
+    }
+  }
+}
+```
+
+`?` on a `Result` in a function with an `Option` result, or with a
+`Result` of another error type, is an error. `else` and `match` give
+another value for `.Err`:
+
+```wyst fails
+pub enum Fault: u8 {
+  Short = 1
+}
+
+fn length(header: @[]u8) -> Result<u64, Fault> {
+  if len(header) < 4 {
+    return .Err(.Short)
+  }
+  return .Ok(len(header))
+}
+
+fn count(header: @[]u8) -> Option<u64> {
+  const n = length(header)?
+  return .Some(n)
+}
+```
+
+```text
+main.wyst:13:13: error: function `count` returns Option<u64>, so `?` cannot return the `.Err` of Result<u64, Fault>
+```
+
 ## Not implemented now
 
-`Result<T, E>`, with `.Ok` and `.Error`, is not implemented now. The `?`
-of a `Result` returns its error from a function with a `Result` result of
-the same error type. An `Option` as a module constant, a local `var` and
+A `Result` in memory, a local `var` and a module variable or constant of
+a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a
+`Result` of an `Option`, of a `Result`, of a `string`, or of a linear
+type, a `Result` parameter of a naked function, and `undo` in a function
+with a `Result` result are not implemented now. An `Option` as a module
+constant, a local `var` and
 a module variable of an `Option` other than an `Option` of an address, an
 `Option` in memory of another type, such as `Option<bool>`, a value of an
 `Option` in a constant table, other than `.None` of an `Option` of an

@@ -100,7 +100,32 @@ fn size(x: u8) -> u8 {
 }
 ```
 
-[Optional values](/docs/options/#match) gives the rules.
+[Optional values](/docs/options/#match) gives the rules. A `match` on a
+`Result` has the patterns `.Ok(v)`, `.Err(e)`, and `_` in the same way.
+`.Err(e)` gives the value of `Err`, an enum without values, to the new
+local `e`, and `.Err(_)` gives it to no local:
+
+```wyst
+pub enum Fault: u8 {
+  Short = 1
+}
+
+fn parse(x: u8) -> Result<u8, Fault> {
+  if x < 4 {
+    return .Err(.Short)
+  }
+  return .Ok(x - 4)
+}
+
+fn rest(x: u8) -> u8 {
+  match parse(x) {
+    .Ok(v) { return v }
+    .Err(_) { return 0 }
+  }
+}
+```
+
+[Result](/docs/options/#result) gives the rules.
 
 On an enum, the patterns are its variants. A value of an enum can have a
 tag that no variant has, so `_` also takes each such value, as
@@ -441,17 +466,20 @@ statement after `break` or `continue` is an error.
 
 ## return
 
-`return` ends the function. In a function with a value or `Option` result,
-`return` takes a value of that type, also an `Option` local or parameter. In a function without a result,
-`return` has no value. A function that returns `never` cannot use
-`return`. A statement after `return` is an error.
+`return` ends the function. In a function with a value, `Option`, or
+`Result` result, `return` takes a value of that type, also an `Option` or
+`Result` local or parameter. In a function without a result, `return`
+has no value. A function that returns `never` cannot use `return`. A
+statement after `return` is an error.
 
 `return value else { ... }` returns the value of `.Some` of an `Option`,
 and runs the `else` block for `.None`, as
 [Optional values](/docs/options/#unwrap-with-else) shows.
 
 When `value` is `.None`, `value?` also returns `.None`, as
-[Optional values](/docs/options/#the-operator) shows.
+[Optional values](/docs/options/#the-operator) shows, and when `value`
+is the `Result` `.Err(e)`, `value?` returns `.Err(e)`, as
+[Result](/docs/options/#result) shows.
 
 A return of `.None` first runs each
 [`undo`](/docs/options/#undo) block in scope, from the last to the first.
@@ -492,8 +520,8 @@ or `?`.
 The grammar also has these forms. The compiler does not implement them
 now:
 
-- `match` on a value that is not an integer, an enum, or an `Option`, and
-  a pattern in `.V(p)` other than a new local or `_`;
+- `match` on a value that is not an integer, an enum, an `Option`, or a
+  `Result`, and a pattern in `.V(p)` other than a new local or `_`;
 - labels (`name:`) and `goto`;
 - `for x in a` over the elements of an array, which
   `for x in @a[0 ..]` gives;
