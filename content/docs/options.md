@@ -14,7 +14,8 @@ variants are `.Some(value)` and `.None`. An `Option` is the type of a
 function result, of a parameter, of a local `const`, of a local `var`, as
 [Option variables](#option-variables) shows, and of a module constant.
 Memory and a module variable hold an `Option` of a `bool`, of an integer,
-of an enum without values, of a `#[bits]` struct, or of an address, as
+of an enum without values, of a `#[bits]` struct, or of an address, and
+memory also holds an `Option` of a struct value, as
 [Option fields](#option-fields) and
 [Option constants and variables](#option-constants-and-variables) show.
 The output `Option<u64>` of an `asm` block is also an `Option`, as
@@ -784,9 +785,11 @@ main.wyst:6:33: error: unknown name `n`
 ## Option fields
 
 Memory holds an `Option<T>` with `T` a `bool`, an integer, an enum
-without values, or a `#[bits]` struct: a field of a
-[plain struct](/docs/structs/), an element of an array, and the target
-of an address. Its layout is that of an
+without values, a `#[bits]` struct, or a
+[struct value](/docs/structs/#struct-values), as
+[Options of struct values in memory](#options-of-struct-values-in-memory)
+shows: a field of a [plain struct](/docs/structs/), an element of an
+array, and the target of an address. Its layout is that of an
 [enum with values](/docs/enums-and-bit-structs/#enums-with-values) of
 `u8`: the tag, a `u8`, and then the value of `.Some`, each in a word of
 the width of `T`. Thus an `Option<u64>` has 16 bytes, and an
@@ -901,7 +904,79 @@ struct Entry {
 main.wyst:2:9: error: memory holds no `Option<string>`, because only a constant table holds a `string`, and a constant table gives an `Option` no value
 ```
 
-An `Option` of a plain struct in memory is not implemented now.
+### Options of struct values in memory
+
+Memory also holds an `Option` of a plain struct that is a
+[struct value](/docs/structs/#struct-values): the tag, in a word of the
+alignment of the struct, and then the struct. Thus an `Option` of a
+struct of four 8-byte fields has 40 bytes, with the alignment 8. A field
+such as `tip: Option<Box>` keeps a box or no box, so no width of 0 has to
+stand for "no box":
+
+```wyst
+struct Box {
+  left: i64
+  top: u64
+  width: i64
+  height: u64
+}
+
+struct State {
+  count: u16
+  tip: Option<Box>
+}
+
+static_assert(size_of(Option<Box>) == 40 && field_offset(State, tip) == 8)
+
+const state: u64 = 0x4008_8000
+const own: @var State = bitcast(state)
+
+fn show(tip: Box) {
+  store(@own.tip, .Some(tip))
+}
+
+fn hide() -> u64 {
+  const tip = load(@own.tip) else { return 0 }
+
+  store(@own.tip, .None)
+
+  return tip.height
+}
+
+fn tip_width() -> i64 {
+  match load(@own.tip) {
+    .Some(tip) { return tip.width }
+    .None { return 0 }
+  }
+}
+```
+
+`load`, `store`, `match`, `else`, and `?` take it as each other `Option`
+in memory. `match`, `else`, and `?` test the tag, and load the fields
+only for `.Some`, where the code names the value. `.Some(v)` writes 1
+and each field, `.None` writes 0 in each byte, and a value from a
+`load`, a call, a local, or a parameter writes 1 and each field for
+`.Some`, and 0 in each byte for `.None`. `==` and `!=` do not take an
+`Option` of a struct value, as
+[Compare options](#compare-options) gives.
+
+An `Option` in memory of a struct that is not a value, such as a struct
+with an array field, is not implemented now, as a value of that struct
+is not:
+
+```wyst fails
+struct Name {
+  bytes: [16]u8
+}
+
+struct Entry {
+  name: Option<Name>
+}
+```
+
+```text
+main.wyst:6:16: error: a value of struct `Name` is not implemented now, because field `bytes` is [16]u8: each field of a struct value is a `bool`, an integer, an enum without values, a `#[bits]` struct, or a plain struct with such fields now; use `@Name`
+```
 
 An `Option` of an address in memory is one word, the address of `.Some`
 or 0 for `.None`, as
@@ -922,13 +997,15 @@ module constant or variable of an `Option` with no type, such as
 `const copy = port` with an `Option` constant `port`, is not implemented
 now. Give it the type, as in `const copy: Option<u16> = port`.
 
-A module variable can hold each `Option` that memory holds. A variable of
-an `Option` other than an `Option` of an address has the layout of the
-`Option` in memory: the word of the tag, and then the word of the value.
-Its first value is `.None` or `.Some` of a constant. A read loads the
-tag, and the value where the code reads it, as a `load` does. An
-assignment writes 1 and the value for `.Some`, and 0 in each word for
-`.None`, as a `store` does:
+A module variable can hold each `Option` that memory holds, other than
+an `Option` of a struct value, which is not implemented now, as a module
+variable of a plain struct is not. A variable of an `Option` other than
+an `Option` of an address has the layout of the `Option` in memory: the
+word of the tag, and then the word of the value. Its first value is
+`.None` or `.Some` of a constant. A read loads the tag, and the value
+where the code reads it, as a `load` does. An assignment writes 1 and
+the value for `.Some`, and 0 in each word for `.None`, as a `store`
+does:
 
 ```wyst
 const slots: u64 = 8
@@ -1010,7 +1087,7 @@ main.wyst:5:18: error: a module constant of an `Option` of an address is not imp
 ```
 
 A module constant of an `Option` of a plain struct is not implemented
-now, as an `Option` of a struct in memory is not.
+now, as a value of an `Option` in a constant table is not.
 
 ## Result
 
@@ -1095,9 +1172,10 @@ A `Result` in memory, a local `var` and a module variable or constant of
 a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a
 `Result` of an `Option`, of a `Result`, or of a linear type, a `Result`
 parameter of a naked function, and `undo` in a function with a `Result`
-result are not implemented now. An `Option` of a plain struct in memory,
-in a module variable, and as a module constant, a module constant of an
-`Option` of an address, a module constant or variable of an `Option`
-with no type, a value of an `Option` in a constant table, other than
-`.None` of an `Option` of an address, and an `Option` parameter of a
-naked function are not implemented now.
+result are not implemented now. An `Option` in memory of a plain struct
+that is not a value, an `Option` of a plain struct in a module variable
+and as a module constant, a module constant of an `Option` of an
+address, a module constant or variable of an `Option` with no type, a
+value of an `Option` in a constant table, other than `.None` of an
+`Option` of an address, and an `Option` parameter of a naked function
+are not implemented now.

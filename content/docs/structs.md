@@ -21,9 +21,9 @@ A field type is `u8` to `u64`, `i8` to `i64`, an
 [enum](/docs/enums-and-bit-structs/#enum-values) of `u8` to `u64`, also
 [with values](/docs/enums-and-bit-structs/#enums-with-values), an
 [`Option`](/docs/options/#option-fields) of one of these that has no
-values, a `bool`, a plain struct, a
-[`#[bits]` struct](/docs/enums-and-bit-structs/#values), which holds its
-backing integer, an [address](/docs/addresses/#addresses-in-memory) of
+values or of a [struct value](#struct-values), a `bool`, a plain struct,
+a [`#[bits]` struct](/docs/enums-and-bit-structs/#values), which holds
+its backing integer, an [address](/docs/addresses/#addresses-in-memory) of
 `u8` to `u64`, of `i8` to `i64`, or of a plain struct, also in an
 `Option`, or an array `[N]T` of one of these:
 
@@ -108,8 +108,8 @@ the type of a device of another module, as
 
 Each module that imports the module uses each field of a `pub` struct, so
 a field of a plain struct or of a `#[bits]` struct that is not `pub`, of
-an array of one, or of an `Option` of such a `#[bits]` struct, would give
-it the fields of that struct. Such a field is not implemented now:
+an array of one, or of an `Option` of one, would give it the fields of
+that struct. Such a field is not implemented now:
 
 ```wyst fails
 struct Hidden {
@@ -148,7 +148,11 @@ A plain struct lays out its fields as C does, unless it is
   element, and the alignment of a struct is the largest alignment of its
   fields. An `Option<T>` is the tag and the value, each in a word of the
   width of `T`, so an `Option<u64>` has 16 bytes, with the alignment 8.
-  An address, also in an `Option`, has 8 bytes, with the alignment 8.
+  An `Option` of a struct value is the tag, in a word of the alignment of
+  the struct, and then the struct, as
+  [Options of struct values in memory](/docs/options/#options-of-struct-values-in-memory)
+  gives. An address, also in an `Option`, has 8 bytes, with the alignment
+  8.
 - The size of a struct is a multiple of its alignment.
 
 Thus `Slot` above is 16 bytes. In `Table` below, `marks` starts at byte 2,
@@ -526,7 +530,7 @@ const broadcast: Ethernet = { destination = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff]
 gives the offset of field `f` in the plain struct `T`. Both are `u64`
 constants. The argument `T` is a type: `u8`, `u16`, `u32`, `u64`, an
 enum of one of these, a plain struct, or, for `size_of`, a `#[bits]`
-struct, an `Option` in memory, such as `Option<u64>` or
+struct, an `Option` in memory, such as `Option<u64>`, `Option<Slot>`, or
 `Option<@Slot>`, or an array of them, such as `[4]Slot`. A module
 constant or a `static_assert` that uses them comes after the declaration
 of `T`. A function that uses them can come before it.
@@ -754,7 +758,7 @@ main.wyst:8:3: error: a field of struct variable `p` is not a target; an assignm
 ```
 
 These forms are not implemented now: a value of a struct with a field of
-another type, such as an array or an address, an `Option` of a struct in
+another type, such as an array or an address, also in an `Option` in
 memory, and `@` of a struct local or parameter. A struct value in a naked
 function is an error, because such a function keeps one parameter in
 each register.
@@ -763,7 +767,7 @@ A literal names the fields in any order, but the value has them in the
 order of the declaration. Thus a literal in another order with a call or
 a register read is not implemented now, because the calls and the reads
 would not run in the order of the source. A module variable cannot hold
-a struct.
+a struct, also in an `Option`.
 
 A parameter or a result of a `pub` function that is a value of a plain
 struct or of a `#[bits]` struct that is not `pub`, also in an `Option`,
