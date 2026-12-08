@@ -59,14 +59,15 @@ rest from the body:
   `noescape` marker.
 - There are no effect clauses. Inference of the effects of each call is not
   implemented now.
-- Each value result, address result, and `Option` result of a call must
-  be used. A linear value must also be used, and an unread binding does
-  not count as a use.
+- Each value result, address result, `Option` result, and `Result`
+  result of a call must be used. A linear value must also be used, and an
+  unread binding does not count as a use.
 - Interface methods use named parameters. There are no function pointer
   types. Interfaces are not implemented now.
 - An `else` block that must exit replaces manual unwrap arms. No keyword
-  marks the unwrap: `const x = f()` keeps the `Option`, and `else`, `?`,
-  or a `match` with the patterns `.Some(v)` and `.None` unwraps it.
+  marks the unwrap: `const x = f()` keeps the `Option` or the `Result`,
+  and `else`, `?`, or a `match` with the patterns of its variants unwraps
+  it.
 
 ## Optimization
 
@@ -109,7 +110,7 @@ change before it enters:
 
 - concurrency clauses, contracts, and compile-time meta-operations;
 - a protocol for interactive outcomes: `Result`, `match`, and `?` do this
-  work (`Result`, and `match` on a `Result`, are not implemented now);
+  work;
 - staged specialization (`comptime`, `where`) and conditional compilation
   (`#if`, `#target`): the build selects the target;
 - floating point, also as an `asm` line, and `switch`. The

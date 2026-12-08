@@ -38,7 +38,8 @@ This page lists both sides.
   assignment.
 - `if` with `else` and `else if`, `match` on an integer, an enum, or an
   enum with values, with `.V(v)` patterns, `if`
-  and `match` as values, also of an `Option` and of an enum with values,
+  and `match` as values, also of an `Option`, of a `Result`, and of an
+  enum with values,
   `for` in five forms, with `..<` and `..=`
   ranges and over a slice, `break`, `continue`, and `return`.
 - `Option` results, parameters, and local constants of a value type, an

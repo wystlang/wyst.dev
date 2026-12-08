@@ -7,7 +7,7 @@ summary: Parameters, results, never, results that must be used, linear values an
 
 `fn name(parameters) -> Result { body }` declares a function. A parameter
 is `name: Type`. A function has at most 8 parameters, and they take at
-most 8 registers: an `Option`, an
+most 8 registers: an `Option`, a [`Result`](/docs/options/#result), an
 [enum with values](/docs/enums-and-bit-structs/#enums-with-values), and
 a [slice](/docs/addresses/#slices) take two, a
 [struct value](/docs/structs/#struct-values) takes one for each field,
@@ -31,8 +31,9 @@ A parameter has a value type, an
 [struct with no fields](/docs/structs/#structs-with-no-fields), an
 address type, which [Addresses and memory](/docs/addresses/) describes, a
 slice type `@[]T`, which [Slices](/docs/addresses/#slices) describes,
-`string`, which [Values and types](/docs/values/#strings) describes, or
-an `Option`, which [Optional values](/docs/options/) describes. A
+`string`, which [Values and types](/docs/values/#strings) describes, an
+`Option`, which [Optional values](/docs/options/) describes, or a
+`Result`, which [Result](/docs/options/#result) describes. A
 parameter of a linear type with `xfer` takes the value, and one without
 `xfer` lends it, as [Linear values](#linear-values) gives. A parameter of
 a `#[bits]` struct type takes only a value of that type, so a call that
@@ -86,7 +87,7 @@ main.wyst:1:16: error: a second parameter `a`
 A result is a value type, an enum, a `#[bits]` struct, a
 [struct value](/docs/structs/#struct-values), a struct with no fields,
 an address type, a [slice](/docs/addresses/#slices) type,
-[`string`](/docs/values/#strings), `Option<T>`, or `never`. A result takes at most 8 registers, so a struct result has
+[`string`](/docs/values/#strings), `Option<T>`, `Result<T, E>`, or `never`. A result takes at most 8 registers, so a struct result has
 at most 8 fields. A result of a `#[bits]` struct type, also in an
 `Option`, takes only a value of that type, as a parameter does. A function with a result must not reach the end of its
 body.
@@ -125,7 +126,8 @@ A function that calls itself, also through other functions, gives its
 result only the highest value of its type.
 [Index proofs](/docs/index-proofs/#results) gives the rules.
 
-[Optional values](/docs/options/) describes `Option<T>`.
+[Optional values](/docs/options/) describes `Option<T>`, and
+[Result](/docs/options/#result) describes `Result<T, E>`.
 
 ## Results must be used
 
@@ -188,9 +190,9 @@ fn skip(x: u8) {
 }
 ```
 
-An `Option` result is must-use, so `_ = value` cannot drop it: `else`,
-`?`, or `match` takes it, as [Optional values](/docs/options/#must-use)
-shows.
+An `Option` result and a `Result` result are must-use, so `_ = value`
+cannot drop them: `else`, `?`, or `match` takes them, as
+[Optional values](/docs/options/#must-use) shows.
 
 ## never
 

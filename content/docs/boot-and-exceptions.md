@@ -72,8 +72,8 @@ main.wyst:7:3: error: only a naked function can call a naked function
 ## Parameters
 
 A naked function can take parameters in `x0` to `x7`, as a call gives
-them, one in each register. An `Option`, an enum with values, a
-[slice](/docs/addresses/#slices), a
+them, one in each register. An `Option`, a `Result`, an enum with
+values, a [slice](/docs/addresses/#slices), a
 [struct with no fields](/docs/structs/#structs-with-no-fields), or a
 [linear](/docs/functions/#linear-values) parameter of a naked function is
 not implemented now. A parameter of fewer than 64 bits is also not

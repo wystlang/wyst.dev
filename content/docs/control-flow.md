@@ -281,8 +281,9 @@ its blocks, so the value can be an index, as
 [Index proofs](/docs/index-proofs/#conditions) shows.
 
 The value can also be an `Option`, as
-[Optional values](/docs/options/#option-values) shows, or an enum with
-values. Such a value takes two registers, as the result of a call does,
+[Optional values](/docs/options/#option-values) shows, a
+[`Result`](/docs/options/#result), or an enum with values. Such a value
+takes two registers, as the result of a call does,
 and a variant takes its type from the position:
 
 ```wyst
