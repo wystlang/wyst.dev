@@ -140,11 +140,36 @@ fn twice(x: u8) -> u8 {
 }
 ```
 
-An arm has one pattern. A `match` statement can omit an arm, and then no
-arm runs for that variant. A `match` value has an arm for each variant,
-or `_`. `match` also takes a call directly, as `match pick(x + 1)` does,
-a `load`, a module constant or a module variable, and an `if` or `match`
-value.
+An arm can have two patterns, with `,` between them, as in
+`.Some(_), .None`. Such an arm runs for each variant, so no pattern of it
+gives a local:
+
+```wyst
+var seen: u64 = 0
+
+fn count(found: Option<u8>) {
+  match found {
+    .Some(_), .None { seen += 1 }
+  }
+}
+```
+
+```wyst fails
+fn count(found: Option<u8>) -> u8 {
+  match found {
+    .Some(v), .None { return 1 }
+  }
+}
+```
+
+```text
+main.wyst:3:11: error: an arm with two or more patterns in a `match` on an `Option` gives no local, so `v` must be `_`
+```
+
+A `match` statement can omit an arm, and then no arm runs for that
+variant. A `match` value has an arm for each variant, or `_`. `match`
+also takes a call directly, as `match pick(x + 1)` does, a `load`, a
+module constant or a module variable, and an `if` or `match` value.
 
 ## Compare options
 

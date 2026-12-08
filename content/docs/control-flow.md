@@ -125,7 +125,9 @@ fn rest(x: u8) -> u8 {
 }
 ```
 
-[Result](/docs/options/#result) gives the rules.
+[Result](/docs/options/#result) gives the rules. An arm of a `match` on an
+`Option` or a `Result` can have two patterns, as in `.Some(_), .None`,
+and then no pattern of the arm gives a local.
 
 On an enum, the patterns are its variants. A value of an enum can have a
 tag that no variant has, so `_` also takes each such value, as
@@ -404,12 +406,10 @@ fn add_through(first: u64, last: u64) -> u64 {
 `for byte in text {}` runs its body one time for each byte of `text`, a
 `string` value, as [Values and types](/docs/values/#strings) shows.
 
-`for x in s {}` runs its body one time for each element of the
-[slice](/docs/addresses/#slices) `s`, in order. Each pass loads its
-element in `x`, which has the type of the element. The loop computes `s`
-one time, before the first pass. A `for` over the elements of an array is
-not implemented now, but `for x in @a[0 ..] {}` gives the elements of the
-array at `a`:
+`for x in s {}` runs its body one time for each element of `s`, a
+[slice](/docs/addresses/#slices) or the address of an array, in order.
+Each pass loads its element in `x`, which has the type of the element.
+The loop computes `s` one time, before the first pass:
 
 ```wyst
 fn sum(values: @[]u32) -> u64 {
@@ -425,7 +425,7 @@ fn sum(values: @[]u32) -> u64 {
 fn sum_table(table: @[4]u32) -> u64 {
   var total: u64 = 0
 
-  for value in @table[0 ..] {
+  for value in table {
     total += widen(value)
   }
 
@@ -434,17 +434,18 @@ fn sum_table(table: @[4]u32) -> u64 {
 ```
 
 The element is a `bool`, an integer, an enum without values, or a
-`#[bits]` struct, which one load gives. A `for` over a slice of another
-type, such as a plain struct or an enum with values, is not implemented
-now. `for i in 0 ..< len(s)` and `@s[i]` give the address of each
-element.
+`#[bits]` struct, which one load gives. A `for` over a slice or an array
+of another type, such as a plain struct or an enum with values, is not
+implemented now. `for i in 0 ..< len(s)` and `@s[i]` give the address of
+each element. An array of no elements gives no pass, so its loop needs no
+proof of an index.
 
 ## break and continue
 
 `break` leaves the innermost loop, and the statement after that loop runs
 next. `continue` ends the pass of the innermost loop: a loop with a
-condition tests it again, and a range loop, a string loop, or a slice loop
-goes to its next value.
+condition tests it again, and a range loop, a string loop, or a loop over
+elements goes to its next value.
 
 ```wyst
 fn add_odd(limit: u64) -> u64 {
@@ -524,8 +525,6 @@ now:
 - `match` on a value that is not an integer, an enum, an `Option`, or a
   `Result`, and a pattern in `.V(p)` other than a new local or `_`;
 - labels (`name:`) and `goto`;
-- `for x in a` over the elements of an array, which
-  `for x in @a[0 ..]` gives;
-- `for x in s` over a slice of a type other than an integer, an enum
-  without values, or a `#[bits]` struct;
+- `for x in s` over a slice or an array of a type other than an integer,
+  an enum without values, or a `#[bits]` struct;
 - a `match` value of a slice, also in a block of an `if` value.

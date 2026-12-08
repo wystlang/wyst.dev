@@ -42,7 +42,7 @@ This page lists both sides.
   and `match` as values, also of an `Option`, of a `Result`, of an
   enum with values, and of a struct value,
   `for` in five forms, with `..<` and `..=`
-  ranges and over a slice, `break`, `continue`, and `return`.
+  ranges and over a slice or an array, `break`, `continue`, and `return`.
 - `Option` results, parameters, local constants, and local `var`s of a
   value type, an enum, a `#[bits]` struct, an address, a slice, a
   `string`, or a struct value of at most 7 registers, module constants of
@@ -52,8 +52,8 @@ This page lists both sides.
   struct, or an address, with `load` and `store`, `else` unwrap, also as
   `return value else { ... }` and `var x = value else { ... }`, `?`, also
   as `var x = value?`, `undo` blocks, which run before each return of
-  `.None`, `match` with `.Some(v)` and `.None`, `==` and `!=`, and the
-  check that each path reads an `Option`.
+  `.None`, `match` with `.Some(v)` and `.None`, also in one arm, `==` and
+  `!=`, and the check that each path reads an `Option`.
 - `Result<T, E>` results, parameters, and local constants, where `T` is a
   type that `Option` takes and `E` is an enum without values, with
   `.Ok(v)` and `.Err(e)`, `else` unwrap, `?`, which returns `.Err(e)` from
@@ -182,8 +182,7 @@ kernel needs it:
 | A variant with a value as the left operand of `==` or `!=`, such as `.Some(v) == x` | Write `x == .Some(v)`. A variant without a value, such as `.None`, can be either operand. |
 | A left operand without a type of its own, such as `widen(end(xfer v))`, that gives a linear value away or consumes it, as `_ = v` does, or that has a `?`, a `return`, or a `break` or `continue` that leaves it, in a comparison, in the value of a `const` without a type, or as the start of a range | Give its value to a local with a type first, as in `const n: u32 = widen(end(xfer v))`. |
 | A `match` value of a slice, also in a block of an `if` value | `return` the value in each block of a `match` statement. |
-| `for x in` an array | Use `for x in @a[0 ..]`. |
-| `for x in` a slice of a type other than a `bool`, an integer, an enum without values, or a `#[bits]` struct, such as a plain struct | Use `for i in 0 ..< len(s)` and `@s[i]`. |
+| `for x in` a slice or an array of a type other than a `bool`, an integer, an enum without values, or a `#[bits]` struct, such as a plain struct | Use `for i in 0 ..< len(s)` and `@s[i]`. |
 | A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value, such as a `string` that is not in an `Option`, or a `Result` | Use a `const`, put the `string` in an `Option`, or unwrap the `Result` with `else`, `?`, or `match`. |
 | A bound of a difference against a local, such as `len(s) - 1` against `len(s)` for `@s[len(s) - 1]` | Put the difference in a `const` local, and test it: `if at >= len(s) { return }`. |
 | `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
