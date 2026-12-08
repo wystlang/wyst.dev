@@ -82,6 +82,9 @@ This page lists both sides.
 - Constant tables of an array or a plain struct type, with array and
   struct literals, `@c` of a table, and the check that no `store` writes
   through the address of a table, also in a function that takes it.
+- `#[file("path")]` before a `string` module constant or a constant table
+  of type `[N]u8`, which gives the bytes of a file below the root as its
+  value.
 - Slices `@[]T` as the type of parameters, local constants, results, and
   `if` values, `@a[x ..< y]`, `@a[..< y]`, and `@a[x ..]` of an array
   address or a slice, `len`, `@s[i]`, `for x in s`, and the check that no

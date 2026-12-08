@@ -45,6 +45,29 @@ fn wait() {
 The declarations of a module share one scope. Two declarations with the
 same name are an error.
 
+A module can also read a file of data with `#[file("path")]`, whose path
+is relative to the directory of the file of the module, as
+[Files of data](/docs/constants-and-variables/#files-of-data) gives. The
+file must be below the root, so a build reads no file outside it. The
+module `shell/text.wyst` reads `shell/welcome.txt`:
+
+```text shell/welcome.txt
+Welcome to Vale
+```
+
+```wyst shell/text.wyst
+#[file("welcome.txt")]
+pub const welcome: string
+```
+
+```wyst
+import shell.text
+
+const welcome_length: u64 = len(text.welcome)
+
+static_assert(welcome_length == 16)
+```
+
 ## Imports
 
 `import drivers.serial` binds the last name of the path, `serial`. Imports

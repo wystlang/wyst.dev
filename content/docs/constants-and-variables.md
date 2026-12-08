@@ -55,8 +55,9 @@ fn tick() {
 ```
 
 A constant can also be a [`string`](/docs/values/#strings). Its value is
-a string literal or a `string` constant, and each use of its name is a
-use of the literal, so `len(name)` is a constant, and the compiler proves
+a string literal, a `string` constant, or the bytes of a file, as
+[Files of data](#files-of-data) gives, and each use of its name is a use
+of the literal, so `len(name)` is a constant, and the compiler proves
 `@name[i]` as for the literal:
 
 ```wyst
@@ -72,9 +73,11 @@ fn first() -> u8 {
 
 A module constant of an array type `[N]T` or of a plain struct type is a
 constant table: read-only data, such as a table of colors. Its value is
-an array literal of N elements, or a struct literal. An element or a
-field of an array type takes an array literal, and one of a plain struct
-type takes a struct literal. Each other value is a constant of its type.
+an array literal of N elements, or a struct literal, and a table of
+`[N]u8` can also hold the bytes of a file, as
+[Files of data](#files-of-data) gives. An element or a field of an array
+type takes an array literal, and one of a plain struct type takes a
+struct literal. Each other value is a constant of its type.
 A field that the literal does not name is 0, and so is each byte of
 padding. A `#[bits]` value that the compiler computes gives each fixed
 field its fixed value, so the literal names each field in which 0 gives
@@ -186,6 +189,48 @@ const fields: [2]Field = [{ name = "content-length", code = 1 }, { code = 2 }]
 
 ```text
 main.wyst:6:66: error: the literal does not name field `name`, which holds a `string`, so it would be 0, which is the address of no string
+```
+
+## Files of data
+
+`#[file("path")]` before a `string` constant or a constant table of type
+`[N]u8` gives the bytes of a file as the value, so the constant has no
+value of its own. The path is relative to the directory of the file of
+the module, and the file must be below the root, the directory of the
+file that `wync build` takes. A table needs a file of N bytes. The file
+is an input of the build, so the same sources, files, and layout give
+the same image. Thus large data, such as the masks of a font, is a file
+and not the escapes of a string literal.
+
+The file `data/greeting.txt` holds one line:
+
+```text data/greeting.txt
+Hello from a file
+```
+
+```wyst
+#[file("data/greeting.txt")]
+const greeting: string
+
+#[file("data/greeting.txt")]
+const greeting_bytes: [18]u8
+
+static_assert(len(greeting) == 18)
+
+fn last() -> u8 {
+  return load(@greeting_bytes[17])
+}
+```
+
+A file of another length is an error:
+
+```wyst fails
+#[file("data/greeting.txt")]
+const greeting_bytes: [16]u8
+```
+
+```text
+main.wyst:2:23: error: the file of `greeting_bytes` has 18 bytes, not 16
 ```
 
 ## Shared constants
