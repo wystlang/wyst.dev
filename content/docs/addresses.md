@@ -533,10 +533,12 @@ and the address, so `const next = load(@link.next)` loads it one time.
 gives. With `.None`, as in `load(@link.next) == .None`, they read only the
 word.
 
-A module constant of an `Option` of an address, a value other than
-`.None` in a constant table or as the first value of a module variable,
-`#[big_endian]` and `#[below(n)]` before such a field, and an `asm` input
-or output of it are not implemented now.
+A module constant of an `Option` of an address is an error, because the
+value of an address constant is `bitcast` of a `u64` constant, as
+[Option constants and variables](/docs/options/#option-constants-and-variables)
+gives. A value other than `.None` in a constant table or as the first
+value of a module variable, `#[big_endian]` and `#[below(n)]` before such
+a field, and an `asm` input or output of it are not implemented now.
 
 Memory and a module variable never hold a slice or the
 [address of a register map](/docs/registers/#addresses-of-register-maps).
@@ -611,9 +613,46 @@ address, as [Read-only addresses](#read-only-addresses) gives. Thus in
 list takes `@List`. Each `load` of a link asserts its address, so a list
 is only in memory that hostile code cannot write.
 
-A local `var` of an address that is not in an `Option` is not implemented
-now, as [Locals](/docs/constants-and-variables/#locals) gives. Put the
-address in an `Option`, as `remove` does with `.Some(first)`.
+A local `var` of an address that is not in an `Option` is one register,
+the address. An assignment gives it another address of the same type, as
+in `at = load(@at.link)`, and each `load` and `store` through the `var`
+uses the address that the last assignment gave:
+
+```wyst
+struct Record {
+  value: u64
+  link: @var Record
+}
+
+fn walk(first: @var Record, steps: u64) -> u64 {
+  var at: @var Record = first
+
+  for _ in 0 ..< steps {
+    at = load(@at.link)
+  }
+
+  return load(@at.value)
+}
+```
+
+A local `var` of `@var T` takes only an `@var T`:
+
+```wyst fails
+struct Record {
+  value: u64
+}
+
+fn pick(first: @var Record, other: @Record) -> u64 {
+  var at: @var Record = first
+  at = other
+
+  return load(@at.value)
+}
+```
+
+```text
+main.wyst:7:8: error: expected @var Record, found @Record
+```
 
 ## Places
 

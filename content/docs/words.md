@@ -18,7 +18,7 @@ name. A field and an argument can.
 | `enum` | Declares an enum. | with a backing type and a tag for each variant: the type of a bit field, a module constant, a parameter, a local, a result, a field of a plain struct, and the value of `Some`; an enum with values, such as `Row(u64) = 5`, of a parameter, a local, a result, and memory; not of a module variable |
 | `interface` | Declares an interface: a set of methods. A type implements it by having the methods. | no |
 | `const` | Declares a constant or a local. | yes |
-| `var` | Declares a variable. | module variables, and locals of `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, and an enum |
+| `var` | Declares a variable. | module variables, and locals of `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value |
 | `if` | Runs a block when a condition is true. | yes |
 | `else` | The other block of `if`, or the block of an unwrap. | yes |
 | `for` | The one loop. | `for {}`, `for c {}`, `for i in a ..< b {}`, `for i in a ..= b {}`, `for x in "text" {}`, and `for x in s {}` of a slice; not `for x in` an array |
@@ -39,9 +39,9 @@ name. A field and an argument can.
 | --- | --- | --- |
 | `bool`, `u8`, `u16`, `u32`, `u64` | Value types. | yes |
 | `i8`, `i16`, `i32`, `i64` | The signed integers of 8, 16, 32, and 64 bits, value types. | yes |
-| `string` | A string value. | as the type of a parameter, a local `const`, a result, an `if` or `match` value, a module constant, and an element or a field of a constant table; not as a local `var`, a module variable, or another field |
+| `string` | A string value. | as the type of a parameter, a local `const`, a result, an `if` or `match` value, a module constant, an element or a field of a constant table, and the value of `.Some`; not as a local `var` that is not in an `Option`, a module variable, or another field |
 | `never` | The type of a function that does not return. | yes |
-| `Option` | A value or no value: `.Some(v)` and `.None`. | as a function result, a parameter, a local `const`, and an `asm` output, in memory of an integer, an enum without values, or an address, and as a local `var` and a module variable of an `Option` of an address; not as a module constant, or as another local `var` or module variable |
+| `Option` | A value or no value: `.Some(v)` and `.None`. | as a function result, a parameter, a local `const` or `var`, a module constant, and an `asm` output, and in memory and a module variable of a `bool`, an integer, an enum without values, a `#[bits]` struct, or an address; not as a module constant of an address, a slice, or a plain struct, or in memory of a plain struct or a `string` |
 | `Result` | A value or an error: `.Ok(v)` and `.Err(e)`. | as a function result, a parameter, and a local `const`; not in memory, or as a local `var`, a module variable, or a module constant |
 | `true`, `false` | The values of `bool`. | yes |
 | `len` | The length of a slice or of a `string`, a `u64`. | yes |

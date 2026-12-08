@@ -69,6 +69,20 @@ fn first() -> u8 {
 }
 ```
 
+A constant can also be an `Option`: `.None`, or `.Some(v)` with a
+constant `v` of a value type, an enum without values, a `#[bits]` struct,
+or a `string`, as
+[Option constants and variables](/docs/options/#option-constants-and-variables)
+gives:
+
+```wyst
+const port: Option<u16> = .Some(443)
+
+fn port_or(other: u16) -> u16 {
+  return port else { return other }
+}
+```
+
 ## Constant tables
 
 A module constant of an array type `[N]T` or of a plain struct type is a
@@ -420,8 +434,8 @@ pub fn first() -> u64 {
 }
 ```
 
-An initial value other than `.None`, and a module variable of another
-`Option`, are not implemented now:
+An initial value of a variable of an `Option` of an address other than
+`.None` is not implemented now:
 
 ```wyst fails
 struct Queue {
@@ -437,6 +451,27 @@ var waiting: Option<@Queue> = .Some(bitcast(unset))
 main.wyst:7:31: error: a first value of a variable of Option<@Queue> other than `.None` is not implemented now
 ```
 
+A module variable can also hold another `Option` that memory holds, such
+as `Option<u64>`. Its initial value is `.None` or `.Some` of a constant,
+and it has the layout of the `Option` in memory, as
+[Option constants and variables](/docs/options/#option-constants-and-variables)
+gives:
+
+```wyst
+var pending: Option<u64> = .None
+
+pub fn post(event: u64) {
+  pending = .Some(event)
+}
+
+pub fn take() -> Option<u64> {
+  const event = pending
+  pending = .None
+
+  return event
+}
+```
+
 Each module variable is in the ELF file with its initial value, in the
 section `.data`. The program does not need to clear memory before it
 starts.
@@ -449,7 +484,8 @@ can change while its name is in scope. As a module variable, a local `var`
 has the type `bool`, `u8` to `u64`, or `i8` to `i64`, and it can also
 have a [`#[bits]` struct](/docs/enums-and-bit-structs/#values) type, an
 [enum](/docs/enums-and-bit-structs/#enum-values) type, also with values,
-an `Option` of an address, or a
+an address type, an [`Option`](/docs/options/#option-variables) type, a
+[slice](/docs/addresses/#slices) type, or a
 [struct value](/docs/structs/#struct-values) type. The type is optional
 when the value has a type:
 
@@ -528,17 +564,24 @@ fn length(first: Option<@Record>) -> u64 {
 }
 ```
 
-A local `var` of another type, such as an address that is not in an
-`Option`, or an `Option` of an integer, is not implemented now:
+A local `var` of another `Option` keeps a value that a loop finds, as
+[Option variables](/docs/options/#option-variables) gives, and a local
+`var` of an address goes from one record to the next, as
+[Lists](/docs/addresses/#lists) gives. `var name = value else { ... }`
+and `var name = value?` give the value of `.Some` or of `.Ok` to a new
+local `var`, as `const` does.
+
+A local `var` of another type, such as a `string` that is not in an
+`Option`, or a `Result`, is not implemented now:
 
 ```wyst fails
-fn first(table: @[4]u64) {
-  var cursor = table
+fn greet() {
+  var text = "hello\n"
 }
 ```
 
 ```text
-main.wyst:2:16: error: a local `var` that holds @[4]u64 is not implemented now
+main.wyst:2:14: error: a local `var` that holds string is not implemented now
 ```
 
 A condition or an arm of a `match` gives a local `var` a bound until an

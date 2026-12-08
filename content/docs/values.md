@@ -435,14 +435,17 @@ main.wyst:2:10: error: a `string` is read-only data, so `bitcast` gives no integ
 read-only address, as
 [Read-only addresses](/docs/addresses/#read-only-addresses) gives.
 
-A local `var` and an `Option` cannot be a `string` now. Only a constant
-table holds a `string` in memory, so a module variable, a field of a
-struct that is not the type of a constant table, and an address of
-memory that holds a `string`, such as `@string`, are errors. `@s[i]` and
-`@s[x ..]` take a `string` local, parameter, constant, or literal, so a
-byte or a slice of the `string` of a call, such as `@f()[1 ..]`, is not
-implemented now: `const s = f()` comes first. `string` takes no type
-arguments, so `string<u8>` is an error too:
+An `Option<string>` holds a `string` or no value, as
+[Options of structs and slices](/docs/options/#options-of-structs-and-slices)
+shows, and a local `var` can hold it. A local `var` that holds a `string`
+that is not in an `Option` is not implemented now. Only a constant table
+holds a `string` in memory, so a module variable, a field of a struct that
+is not the type of a constant table, and an address of memory that holds
+a `string`, such as `@string`, are errors, also of an `Option<string>`.
+`@s[i]` and `@s[x ..]` take a `string` local, parameter, constant, or
+literal, so a byte or a slice of the `string` of a call, such as
+`@f()[1 ..]`, is not implemented now: `const s = f()` comes first.
+`string` takes no type arguments, so `string<u8>` is an error too:
 
 ```wyst fails
 fn greet() {

@@ -52,7 +52,8 @@ the address, gives it to [`bitcast`](/docs/addresses/#bitcast) as a
 field `@var T` or an `@var T` result, and `@T` where it only reads
 through it. A naked function, and a function with an `asm` block that
 does not return, take each address and slice parameter as `@var`, and a
-`string` parameter of one of them is an error, because their lines can
+`string` parameter of one of them, also in an `Option`, is an error,
+because their lines can
 store through the register of a parameter. An `@var` argument converts
 to an `@T` parameter, but a read-only address, such as the address of a
 constant table or of a byte of a string, is not an argument of an `@var`
@@ -61,7 +62,8 @@ gives. The compiler checks each access in one function, and it infers no
 store through a parameter.
 
 No call starts the entry, so no string literal gives its parameters, and
-a `string` parameter of the entry is not implemented now.
+a `string` parameter of the entry, also in an `Option`, is not
+implemented now.
 
 A parameter `_` takes its argument and gives it no name, so the body
 cannot read it:

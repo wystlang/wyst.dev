@@ -538,7 +538,7 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | `const x = f() else { trap() }` | The call, then `cbnz x0`. `else { break }` and `else { continue }` are one `cbz x0` to the target of the jump. |
 | `trap()` | `brk #0`. |
 | A string, a function address, or a section symbol | `adrp` and `add`. A `string` value is the address of the `u64` length of the string, which its bytes follow, so it is one register. `len(s)` is one `ldr` from the value of `s`, and `@s[i]` adds `i + 8` to it. A slice of a string takes two registers: `@s[x ..< y]` is the value of `s` plus `x + 8`, and `y - x`. `.rodata` keeps one copy of equal string literals. `len` of a literal is a constant, with no `ldr`, and `@"text"[x ..]` is the address of the literal plus 8, then plus `x`, and the constant 4 less `x`. |
-| A module variable | `adrp` and one load or store. |
+| A module variable | `adrp` and one load or store. A variable of an `Option` other than an `Option` of an address is two words, the tag and the value: a read loads the tag where the code tests it and the value where the code reads it, `.Some(v)` stores the value and then 1 in the tag, and `.None` stores 0 in each. |
 | `v += x`, `v -= x` | `adrp` and one load, `add` or `sub` (and a `ubfx` for a type below 64 bits, when the result can have a set bit above the type), then `adrp` and one store. |
 
 A constant operand goes in the instruction when it fits, such as a value
