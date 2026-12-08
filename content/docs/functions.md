@@ -9,11 +9,11 @@ summary: Parameters, results, never, results that must be used, linear values an
 is `name: Type`. A function has at most 8 parameters, and they take at
 most 8 registers: an
 [enum with values](/docs/enums-and-bit-structs/#enums-with-values) and
-a [slice](/docs/addresses/#slices) take two, a
+a [slice](/docs/addresses/#slices) take two; a
 [struct value](/docs/structs/#struct-values) takes one for each field,
-also for each field of a struct that it holds, an `Option` and a
-[`Result`](/docs/options/#result) take one for the tag and then those of
-the value, and a
+but a field that is a plain struct takes those of its own fields; an
+`Option` and a [`Result`](/docs/options/#result) take one for the tag
+and then those of the value; and a
 [struct with no fields](/docs/structs/#structs-with-no-fields) takes
 none, so it does not count. A function without `->` returns no
 value.

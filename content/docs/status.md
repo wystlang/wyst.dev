@@ -33,8 +33,8 @@ This page lists both sides.
   addresses of one target type, and two `Option` values.
 - Functions with up to 8 parameters in 8 registers, value, struct,
   `Option`, and `Result` results, `never`, and `#[inline]`. A struct
-  value takes one register for each field, also for each field of a
-  struct that it holds, and a struct with no fields
+  value takes one register for each field, but a field that is a plain
+  struct takes the registers of its own fields. A struct with no fields
   takes no register. A call result is an operand, an argument, or the value of an
   assignment.
 - `if` with `else` and `else if`, `match` on an integer, an enum, or an

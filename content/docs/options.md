@@ -581,8 +581,8 @@ main.wyst:12:9: error: expected Option<u64>, found Option<u8>
 An `Option` of a struct value or of a slice gives more than one value
 from one call, such as a number and the place after it, or `.None` when
 no value is there, so no value of the struct stands for "none". The value takes the register of the tag
-and then one register for each field of the struct, or the address and
-the length of the slice. The name of `.Some(v)`, and the local of `else`
+and then each register of the struct value, or the address and the
+length of the slice. The name of `.Some(v)`, and the local of `else`
 and of `?`, stands for those registers, as a struct or a slice local does,
 so `v.next` reads a field and `len(v)` gives the length:
 
