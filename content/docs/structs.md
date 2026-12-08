@@ -431,8 +431,10 @@ fn broadcast(frame: @var Ethernet, own: @[6]u8) {
 }
 ```
 
-An array literal of another number of elements is an error, as in a
-constant table, so the literal gives each element, also each 0:
+`[]` gives no element, so it writes 0 in each element, as for a field
+that the literal does not name. An array literal of another number of
+elements is an error, as in a constant table, so the literal gives each
+element, also each 0, or none:
 
 ```wyst fails
 struct Ethernet {

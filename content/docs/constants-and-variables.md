@@ -73,15 +73,16 @@ fn first() -> u8 {
 
 A module constant of an array type `[N]T` or of a plain struct type is a
 constant table: read-only data, such as a table of colors. Its value is
-an array literal of N elements, or a struct literal, and a table of
-`[N]u8` can also hold the bytes of a file, as
-[Files of data](#files-of-data) gives. An element or a field of an array
+an array literal of N elements, or `[]`, which gives 0 in each element,
+or a struct literal, and a table of `[N]u8` can also hold the bytes of a
+file, as [Files of data](#files-of-data) gives. An element or a field of an array
 type takes an array literal, and one of a plain struct type takes a
 struct literal. Each other value is a constant of its type.
 A field that the literal does not name is 0, and so is each byte of
 padding. A `#[bits]` value that the compiler computes gives each fixed
 field its fixed value, so the literal names each field in which 0 gives
-a fixed field another value, as in `flags = {}`:
+a fixed field another value, as in `flags = {}`, and in each element of
+`[]`:
 
 ```wyst
 struct Palette {
@@ -135,8 +136,9 @@ main.wyst:1:23: error: expected 4 elements, found 3
 ```
 
 An array literal has no type of its own, so it is only the value of a
-constant table, where the table needs its type, and of an array field in
-a [literal of `store`](/docs/structs/#struct-literals). A table is in the
+constant table, where the table needs its type, of `store` at an array,
+as [load and store](/docs/addresses/#load-and-store) gives, and of an
+array field in a [literal of `store`](/docs/structs/#struct-literals). A table is in the
 section `.rodata`, after the string literals, and it has at most 65536
 bytes now.
 
@@ -176,7 +178,7 @@ a `load` gives is one that the compiler wrote. Thus a struct that holds a
 `string` is only the type of a constant table, no address type has a
 target that holds a `string`, and a module variable cannot hold one. 0
 is the address of no string, so the literal names each field that holds
-a `string`:
+a `string`, and `[]` of an array that holds a `string` is an error:
 
 ```wyst fails
 struct Field {

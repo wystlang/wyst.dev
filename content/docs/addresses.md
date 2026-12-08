@@ -1376,8 +1376,47 @@ fn give(descriptor: @var Descriptor, buffer: u64) {
 
 `load` of a whole struct gives a [struct value](/docs/structs/#struct-values)
 when each field is a `bool`, an integer, an enum without values, or a
-`#[bits]` struct. `load` of another struct, and `load` and `store` of a
-whole array, are not implemented now.
+`#[bits]` struct. `load` of another struct is not implemented now.
+
+At the address of an array `[N]T`, `store` takes `load` of the address of
+another array of N elements of type `T`, and copies it, or an array
+literal: `[]` writes 0 in each element, and a literal of N elements
+writes each element. An array is only in memory, so `load` of an array is
+only the value of such a `store`. The code is a loop with no call:
+
+```wyst
+const iv_bytes: u64 = 12
+
+struct Key {
+  iv: [iv_bytes]u8
+  tag: [16]u8
+}
+
+fn begin(key: @var Key, iv: @[iv_bytes]u8) {
+  store(@key.iv, load(iv))
+  store(@key.tag, [])
+}
+```
+
+The two arrays have the same length:
+
+```wyst fails
+fn copy(to: @var [4]u8, from: @[5]u8) {
+  store(to, load(from))
+}
+```
+
+```text
+main.wyst:2:18: error: `store` at @var [4]u8 copies 4 elements, and @[5]u8 has 5
+```
+
+The copy writes each byte that the source holds, so it compares no value
+with a [limit](/docs/structs/#fields-with-a-limit): the copy of an array
+that holds a field with a limit is an error. Through a read-only source,
+each address is read-only, so the copy of an array that holds an `@var`
+address needs an `@var` source. The copy goes from the last byte to the
+first, so when the two arrays overlap, a target after its source gets the
+bytes that the source held before the store.
 
 A register map is not memory, so `load` and `store` do not take the
 [address of a register map](/docs/registers/#addresses-of-register-maps).
