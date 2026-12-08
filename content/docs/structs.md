@@ -188,7 +188,9 @@ struct Thread {
 main.wyst:3:9: error: struct `Thread` cannot hold itself
 ```
 
-A field of a struct that holds no `string` can hold the address of a
+An `Option` of a struct in memory holds the struct, so a struct also
+cannot hold an `Option` of itself, such as `next: Option<Thread>`. A
+field of a struct that holds no `string` can hold the address of a
 record of its own struct, also in an `Option`, as in
 `next: Option<@var Thread>`, because the address is one word. Thus the
 records of one struct make a list, as [Lists](/docs/addresses/#lists)
@@ -344,10 +346,13 @@ fn follow(strip: @var Strip, place: u64) {
 ```
 
 Hostile code or a device can write the memory, so the load tests the
-value: one compare and one branch, as `/` tests its divisor. A field
-whose bad value must not stop the code, such as a count in a message of
-another domain, has no limit, and the code tests its value. The
-attribute does not change the layout.
+value: one compare and one branch, as `/` tests its divisor. A `load` of
+an `Option` of the struct loads and tests the field only for a tag that
+is not 0, so a `.None` does not trap on the bytes of the field, as
+[Options of struct values in memory](/docs/options/#options-of-struct-values-in-memory)
+gives. A field whose bad value must not stop the code, such as a count
+in a message of another domain, has no limit, and the code tests its
+value. The attribute does not change the layout.
 
 The value of the field in a `store`, in a struct literal, and in a
 constant table needs a proof that it is below `n`, as an index does. A
@@ -766,8 +771,8 @@ each register.
 A literal names the fields in any order, but the value has them in the
 order of the declaration. Thus a literal in another order with a call or
 a register read is not implemented now, because the calls and the reads
-would not run in the order of the source. A module variable cannot hold
-a struct, also in an `Option`.
+would not run in the order of the source. A module variable of a
+struct, also in an `Option`, is not implemented now.
 
 A parameter or a result of a `pub` function that is a value of a plain
 struct or of a `#[bits]` struct that is not `pub`, also in an `Option`,

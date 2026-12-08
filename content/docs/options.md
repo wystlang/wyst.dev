@@ -791,8 +791,8 @@ without values, a `#[bits]` struct, or a
 shows: a field of a [plain struct](/docs/structs/), an element of an
 array, and the target of an address. Its layout is that of an
 [enum with values](/docs/enums-and-bit-structs/#enums-with-values) of
-`u8`: the tag, a `u8`, and then the value of `.Some`, each in a word of
-the width of `T`. Thus an `Option<u64>` has 16 bytes, and an
+`u8`: the tag, a `u8`, in a word of the alignment of `T`, and then the
+value of `.Some`. Thus an `Option<u64>` has 16 bytes, and an
 `Option<u8>` has 2. The tag 0 is `.None`, and each other tag is `.Some`,
 so each byte in memory gives a value, and memory of zeros is `.None`.
 
@@ -953,11 +953,14 @@ fn tip_width() -> i64 {
 
 `load`, `store`, `match`, `else`, and `?` take it as each other `Option`
 in memory. `match`, `else`, and `?` test the tag, and load the fields
-only for `.Some`, where the code names the value. `.Some(v)` writes 1
-and each field, `.None` writes 0 in each byte, and a value from a
-`load`, a call, a local, or a parameter writes 1 and each field for
-`.Some`, and 0 in each byte for `.None`. `==` and `!=` do not take an
-`Option` of a struct value, as
+only for `.Some`, where the code names the value. Each other `load`
+loads each field, but it loads and tests a field with a
+[limit](/docs/structs/#fields-with-a-limit) only for a tag that is not 0.
+Thus a `.None` does not trap on the bytes of that field, and its value
+there is 0. `.Some(v)` writes 1 and each field, `.None` writes 0 in each
+byte, and a value from a `load`, a call, a local, or a parameter writes
+1 and each field for `.Some`, and 0 in each byte for `.None`. `==` and
+`!=` do not take an `Option` of a struct value, as
 [Compare options](#compare-options) gives.
 
 An `Option` in memory of a struct that is not a value, such as a struct
