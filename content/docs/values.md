@@ -293,10 +293,10 @@ fn check() -> u8 {
 }
 ```
 
-`len(s)` gives the length of the `string` local or parameter `s`, a `u64`,
-and `@s[i]` gives the address of its byte `i`, a `@u8`. The compiler must
-prove that `i` is less than `len(s)`, as for an index of a slice, which
-[Index proofs](/docs/index-proofs/#strings) describes:
+`len(s)` gives the length of the `string` `s`, a `u64`, and `@s[i]`
+gives the address of its byte `i`, a `@u8`. The compiler must prove that
+`i` is less than `len(s)`, as for an index of a slice, which [Index
+proofs](/docs/index-proofs/#strings) describes:
 
 ```wyst
 fn first(text: string) -> u8 {
@@ -308,11 +308,11 @@ fn first(text: string) -> u8 {
 ```
 
 `@s[x ..< y]`, `@s[..< y]`, and `@s[x ..]` give a slice `@[]u8` of the
-bytes of the `string` local or parameter `s`, from byte `x` up to, but
-not including, byte `y`. `@s[x ..]` ends at `len(s)`. The compiler must
-prove that `x` is at most `y` and that `y` is at most `len(s)`, as for a
-slice of a slice. Thus text is a slice of bytes, and a function that
-takes a `@[]u8` takes the bytes of a string:
+bytes of the `string` `s`, from byte `x` up to, but not including, byte
+`y`. `@s[x ..]` ends at `len(s)`. The compiler must prove that `x` is at
+most `y` and that `y` is at most `len(s)`, as for a slice of a slice.
+Thus text is a slice of bytes, and a function that takes a `@[]u8` takes
+the bytes of a string:
 
 ```wyst
 fn total(bytes: @[]u8) -> u64 {
@@ -330,6 +330,26 @@ fn tail(text: string) -> u64 {
     return 0
   }
   return total(@text[1 ..])
+}
+```
+
+A `string` that is not a local, a parameter, a constant, or a literal,
+such as the `string` of a call, goes to a new local first, so the call
+runs one time. The compiler has no bound of the length of the `string`
+of a call, so `len(f())` and `@f()[0 ..]` are correct, and `@f()[0]`
+needs a local and a test of its length first:
+
+```wyst
+fn name(dark: bool) -> string {
+  return if dark { "night" } else { "day" }
+}
+
+fn name_length(dark: bool) -> u64 {
+  return len(name(dark))
+}
+
+fn name_bytes(dark: bool) -> @[]u8 {
+  return @name(dark)[0 ..]
 }
 ```
 

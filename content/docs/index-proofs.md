@@ -884,9 +884,8 @@ main.wyst:3:17: error: the checker cannot prove that the start of the slice is a
 ## Strings
 
 The checker must prove that each index `i` of `@s[i]`, a byte of the
-[`string`](/docs/values/#strings) local or parameter `s`, is less than
-`len(s)`, as for an index of a slice. A string is read-only, so its length
-does not change, and a bound against `len(s)` or a lowest value of
+[`string`](/docs/values/#strings) `s`, is less than `len(s)`, as for an
+index of a slice. A string is read-only, so its length does not change, and a bound against `len(s)` or a lowest value of
 `len(s)` holds while `s` is in scope:
 
 ```wyst

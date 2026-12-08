@@ -706,11 +706,11 @@ keeps no old byte. A [struct literal](/docs/structs/#struct-literals) can
 name an `Option` field, as in
 `store(own, { count = 1, hover = .Some(3) })`.
 
-`load` reads the tag and then the value, and computes the address for
-each read, so an address with a call or a register read is not
-implemented now:
+`load` reads the tag and then the value at one address. An address with
+a call or a register read, as in `load(@column(slot).back)`, goes to a
+new local first, so the call runs one time, before the two reads:
 
-```wyst fails
+```wyst
 struct Column {
   back: Option<u64>
 }
@@ -724,20 +724,13 @@ fn back_of(slot: u64) -> Option<u64> {
 }
 ```
 
-```text
-main.wyst:10:15: error: `load` of an `Option` at an address with a call is not implemented now
-```
-
-Put the address in a local first, as in `const record = column(slot)` and
-then `load(@record.back)`.
-
 An `Option` of an address in memory is one word, the address of `.Some`
 or 0 for `.None`, as
 [Addresses in memory](/docs/addresses/#addresses-in-memory) shows. Its
-`load` is one load, so its address can have a call, and a module variable
-can also hold it, with the first value `.None`. `Option<@var T>` holds a
-writable address, and `.Some` of an `@var T` converts to `Option<@T>`.
-Through a read-only address, a `load` of `Option<@var T>` gives
+`load` is one load, and a module variable can also hold it, with the
+first value `.None`. `Option<@var T>` holds a writable address, and
+`.Some` of an `@var T` converts to `Option<@T>`. Through a read-only
+address, a `load` of `Option<@var T>` gives
 `Option<@T>`, as
 [Read-only addresses](/docs/addresses/#read-only-addresses) gives.
 

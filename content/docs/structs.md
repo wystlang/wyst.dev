@@ -620,8 +620,10 @@ A struct literal gives the value where its position gives the type, and
 each field that it does not name is 0. Thus the literal names each
 `#[bits]` field in which 0 gives a fixed field another value, as in
 `flags = {}`, as a [literal of `store`](#struct-literals) does. `v.f`
-reads field `f` of a local or a parameter `v`. `load` of the struct gives
-the value, with one load for each field, and `load(p).f` loads one field:
+reads field `f` of a local or a parameter `v`, and `f().y` reads field
+`y` of the struct of a call, which runs one time. `load` of the struct
+gives the value, with one load for each field, also at an address with a
+call, and `load(p).f` loads one field:
 
 ```wyst
 struct Answer {
@@ -638,8 +640,7 @@ fn answer(address: u32, option: u32) -> Answer {
 
 fn gateway(kept: @Answer) -> u32 {
   const copy = load(kept)
-  const leased = answer(copy.address, load(kept).option)
-  return leased.option
+  return answer(copy.address, load(kept).option).option
 }
 ```
 
@@ -669,29 +670,10 @@ big-endian in memory holds the normal integer.
 
 These forms are not implemented now: a value of a struct with a field of
 another type, such as an array or an address, a local `var` of a struct,
-an `Option` of a struct in memory, an `if` or `match` value of a struct, a
-struct value in a naked function, `@` of a struct local or parameter, and
-the read of a field of the struct of a call. `const x = f()` keeps the
-struct of a call:
-
-```wyst fails
-struct Point {
-  x: u64
-  y: u64
-}
-
-fn origin() -> Point {
-  return {}
-}
-
-fn height() -> u64 {
-  return origin().y
-}
-```
-
-```text
-main.wyst:11:19: error: the read of a field of the struct of a call is not implemented now; `const x = value` keeps the struct
-```
+an `Option` of a struct in memory, an `if` or `match` value of a struct,
+and `@` of a struct local or parameter. A struct value in a naked
+function is an error, because such a function keeps one parameter in
+each register.
 
 A literal names the fields in any order, but the value has them in the
 order of the declaration. Thus a literal in another order with a call or

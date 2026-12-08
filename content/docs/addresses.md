@@ -134,9 +134,9 @@ main.wyst:8:41: error: no type is the address of memory that holds a `string`, b
 ```
 
 `bitcast(a)` of an `@var` address of memory `a`, or of an `@var` slice
-local or parameter `a`, gives the address as a `u64` where the position
-expects a `u64` or gives no type, as an `asm` input or an operand. It
-makes no code. Of a slice, it is the address of its first element:
+`a`, gives the address as a `u64` where the position expects a `u64` or
+gives no type, as an `asm` input or an operand. It makes no code. Of a
+slice, it is the address of its first element:
 
 ```wyst
 struct Message {
@@ -812,12 +812,12 @@ array with no length, which is never a value, so a type `[]T` without `@`
 is an error.
 
 `@a[x ..< y]` gives the slice of the elements of `a` from `x` up to, but
-not including, `y`. `a` is the address of an array `[N]T`, a slice local
-or parameter, or a [`string`](/docs/values/#strings) local, parameter, or
-literal. `@a[..< y]` starts at 0, and `@a[x ..]` ends at the end of `a`:
-`N`, or the length of the slice or of the string. `x` and `y` are `uN`
-values, as an index is. `len(s)` gives the length of the slice local or
-parameter `s`, a `u64`, and `@s[i]` is the address of element `i`:
+not including, `y`. `a` is the address of an array `[N]T`, a slice, or a
+[`string`](/docs/values/#strings). `@a[..< y]` starts at 0, and
+`@a[x ..]` ends at the end of `a`: `N`, or the length of the slice or of
+the string. `x` and `y` are `uN` values, as an index is. `len(s)` gives
+the length of the slice `s`, a `u64`, and `@s[i]` is the address of
+element `i`:
 
 ```wyst
 struct Buffer {
@@ -989,22 +989,40 @@ fn clear(bytes: @var [4]u8, all: bool) {
 main.wyst:4:11: error: `store` writes only through an `@var` address, and this is @u8
 ```
 
+A slice that is not a local or a parameter, such as the slice of a call
+in `len(f())` and `@f()[i]`, or `@a[1 ..]` in `@a[1 ..][0]`, goes to two
+new locals first, so the code computes it one time, in the order of the
+source:
+
+```wyst
+fn rest(bytes: @[16]u8) -> @[]u8 {
+  return @bytes[4 ..]
+}
+
+fn sum(bytes: @[16]u8) -> u64 {
+  return len(rest(bytes)) + widen(load(@rest(bytes)[0])) + widen(load(@bytes[1 ..][0]))
+}
+```
+
+The length of the slice of a call has the lowest value of the lengths
+that the function returns, here 12, so the compiler proves
+`@rest(bytes)[0]`. A naked function has no frame for the locals, so such
+a slice there is an error.
+
 The address and the length of a slice each use its start `x`, so `x` is a
-constant or a local. `len` and `@s[i]` take a slice local or parameter.
-These forms are not implemented now:
+constant or a local. These forms are not implemented now:
 
 - a start that is not a constant or a local, such as `@a[x + 1 ..]`;
-- `len(f())` and `@f()[i]` of a call `f()`: `const s = f()` comes first;
 - a `match` value of a slice;
 - a slice parameter of a naked function;
 - a slice of arrays, such as `@[][4]u8`.
 
 ## Views
 
-`bitcast(x)` of an address `@A`, or of a slice local or parameter `@[]E`,
-where the position expects an address `@B` or a slice `@[]F`, is a view:
-the same memory as another type. A view makes no code. Thus a note is a
-view of the bytes of a message:
+`bitcast(x)` of an address `@A`, or of a slice `@[]E`, where the
+position expects an address `@B` or a slice `@[]F`, is a view: the same
+memory as another type. A view makes no code. Thus a note is a view of
+the bytes of a message:
 
 ```wyst
 struct Message {
@@ -1082,6 +1100,26 @@ fn size(bytes: @[]u8) -> u16 {
 }
 ```
 
+A slice that is not a local or a parameter, such as `@bytes[at ..]`,
+goes to two new locals first, as for `len`. Here `at` is at most 60, so
+the slice has at least 4 bytes, and the view needs no test:
+
+```wyst
+struct Header {
+  kind: u16
+  size: u16
+}
+
+fn next_size(bytes: @[64]u8, at: u64) -> u16 {
+  if at > 60 {
+    return 0
+  }
+
+  const header: @Header = bitcast(@bytes[at ..])
+  return load(@header.size)
+}
+```
+
 A view `@[]F` of the address of an array `@A` has
 `size_of(A) / size_of(F)` elements, a constant, so an index below it
 needs no test:
@@ -1135,9 +1173,6 @@ These forms are not implemented now:
   of a `u64` constant, as [Address constants](#address-constants) gives;
 - a view `@[]F` of an address that is not the address of an array, such
   as `@[]u8` of a `@Note`;
-- `bitcast` of a slice that is not a local, a parameter, or a slice of a
-  constant length, such as `bitcast(@s[4 ..])` of a slice `s`:
-  `const rest = @s[4 ..]` comes first;
 - a view `@[]F` of `@[]E` whose length needs more than one shift or one
   division, such as `@[]u16` of a slice of 3-byte structs;
 - a view of a slice, or as a slice, of a struct with no fields.
