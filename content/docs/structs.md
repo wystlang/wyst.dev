@@ -607,10 +607,11 @@ A plain struct whose fields are `bool` values, integers, enums without
 values, or `#[bits]` structs is also a value: the type of a parameter, a
 local `const`, a result, and the value of `.Some` of an
 [`Option`](/docs/options/#options-of-structs-and-slices) and of `.Ok` of
-a `Result`. The value takes one register for each field, in the order of
-the declaration. Thus a struct value has at most 8 fields, and at most 7
-in an `Option`, which also takes a register for its tag, and a parameter
-of it counts its fields in the 8 registers of the parameters of a
+a [`Result`](/docs/options/#result). The value takes one register for
+each field, in the order of the declaration. Thus a struct value has at
+most 8 fields, and at most 7 in an `Option` or a `Result`, which also
+takes a register for its tag, and a parameter of it counts its fields in
+the 8 registers of the parameters of a
 [function](/docs/functions/#declaring-a-function).
 
 A struct literal gives the value where its position gives the type, and

@@ -851,8 +851,9 @@ shows.
 
 A slice is an address, so it is the type of a parameter, a local `const`
 or `var`, a result, and the value of `.Some` of an
-[`Option`](/docs/options/#options-of-structs-and-slices), and never the
-type of memory, of a module constant, or of a module variable:
+[`Option`](/docs/options/#options-of-structs-and-slices) and of `.Ok` of
+a [`Result`](/docs/options/#result), and never the type of memory, of a
+module constant, or of a module variable:
 
 ```wyst fails
 struct Text {

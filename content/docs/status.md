@@ -94,7 +94,7 @@ This page lists both sides.
   of type `[N]u8`, which gives the bytes of a file below the root as its
   value.
 - Slices `@[]T` as the type of parameters, local constants and variables,
-  results, `if` values, and the value of `Some`, `@a[x ..< y]`,
+  results, `if` values, and the value of `Some` and of `Ok`, `@a[x ..< y]`,
   `@a[..< y]`, and `@a[x ..]` of an array address or a slice, `len`,
   `@s[i]`, `for x in s`, and the check that no `store` writes through a
   slice of a table.
