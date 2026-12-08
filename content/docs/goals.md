@@ -44,14 +44,15 @@ These properties together are the reason for the language:
 - A new word, clause, attribute, or layout key needs a user in the kernel
   before it enters the language.
 - The compiler infers what a function body proves. The program compiles as
-  one unit, so every call has a known body. A signature states only types
-  and parameter modes.
+  one unit, so every call has a known body. A signature states only
+  types, parameter modes, and the limits of parameters.
 - Delete before you document.
 
 ## What the compiler infers
 
-A signature states only types and parameter modes. The compiler infers the
-rest from the body:
+A signature states only types, parameter modes, and the
+[limits of parameters](/docs/functions/#parameters-with-a-limit). The
+compiler infers the rest from the body:
 
 - The type of an address gives its access, `@T` or `@var T`, so the
   compiler infers no store through a parameter and no address that a

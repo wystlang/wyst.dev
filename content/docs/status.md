@@ -115,6 +115,10 @@ This page lists both sides.
 - `#[big_endian]` fields of plain structs and `#[big_endian]` registers.
 - `#[below(n)]` fields of plain structs: a load traps on a value that is
   not below `n`, and a store needs a proof of its value.
+- `#[below(n)]` parameters, whose arguments need a proof that they are
+  below `n`, and call cycles in which each call gives the parameter with
+  a limit of the callee that of the caller plus a constant, which the
+  stack check counts `n` times.
 - `#[packed]` plain structs: no padding, the alignment 1, and one access
   for each `load` and `store` of a field.
 - `bool` fields of plain structs and other memory of a `bool`: one byte,
@@ -226,7 +230,7 @@ kernel needs it:
 | A slice parameter of a naked function and a slice of arrays, such as `@[][4]u8` | Refused. |
 | A device as a parameter, such as `gic: Gic` | Take the address of the device, `gic: @Gic`, and give it `@gic`. |
 | The address of a register map as a module constant, a module variable, a local `var`, or an `Option`, and the address of a register map that is not `pub` as the result of a `pub` function | Put the address in a local `const` or a parameter, and make the register map `pub`. |
-| A limit on a signed field, such as an `i64` field, and a big-endian field with a limit | Refused. A limit is on a field of `u8` to `u64`, or of an array of one. |
+| A limit on a signed field, such as an `i64` field, a big-endian field with a limit, and a limit on a parameter of the entry or of a naked function | Refused. A limit is on a field of `u8` to `u64`, or of an array of one, or on a parameter of `u8` to `u64` of a function that a call starts. |
 | A `#[bits]` struct as a module variable | Use the backing type, such as `u64`. To read a field, give `bitcast` of the value to a local of the struct type. |
 | A variant with two or more values, a value of a variant of type `i8`, `i16`, or `i32`, a module variable of an enum type, and an enum with values as a module constant, a value in a constant table, or the value of `Some` | Refused. A parameter, a local, a result, and a field of a plain struct can have an enum type, also with values, and the value of `Some` an enum without values. |
 | An enum without a backing type, a variant without a tag, and a tag other than an integer literal | Give the backing type `uN` and an integer literal tag for each variant. |

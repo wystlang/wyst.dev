@@ -326,9 +326,11 @@ build fails when the sum is more than `N`, and the error gives the path of
 calls and the bytes of each frame.
 
 The build also fails when a call can come back to a function that did
-not return, because such a cycle has no bound. The compiler does not use
-the values of the code, so a condition that stops the calls at run time
-does not change the result. With this layout:
+not return, because such a cycle has no bound, unless the cycle has a
+limit of levels, as [Call cycles](/docs/functions/#call-cycles) gives.
+The compiler does not use the values of the code, so a condition that
+stops the calls at run time does not change the result. With this
+layout:
 
 ```layout check
 entry main._start at 0x4008_0000
@@ -372,7 +374,7 @@ fn pong() {
 ```
 
 ```text
-main.wyst:9:3: error: `main.run` starts on a new stack, but the stack has no bound, because a call can come back to `main.ping` before it returns: `main.ping` calls `main.pong`, which calls `main.ping`
+main.wyst:9:3: error: `main.run` starts on a new stack, but the stack has no bound, because a call can come back to `main.ping` before it returns: `main.ping` calls `main.pong`, which calls `main.ping`, and `main.ping` does not have exactly one parameter with a limit
 ```
 
 The check counts only the frames that the compiler makes. It does not
