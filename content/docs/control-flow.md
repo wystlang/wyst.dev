@@ -283,8 +283,8 @@ its blocks, so the value can be an index, as
 The value can also be an `Option`, as
 [Optional values](/docs/options/#option-values) shows, a
 [`Result`](/docs/options/#result), or an enum with values. Such a value
-takes two registers, as the result of a call does,
-and a variant takes its type from the position:
+takes two or more registers, as the result of a call does, and a variant
+takes its type from the position:
 
 ```wyst
 enum Shape: u8 {

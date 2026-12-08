@@ -66,7 +66,7 @@ fn init() {
 | `x0` to `x7` | Parameters. A [slice](/docs/addresses/#slices) parameter takes two registers, as its argument does: its address, and then its length. A [struct value](/docs/structs/#struct-values) takes one register for each field, in the order of the declaration. A [struct with no fields](/docs/structs/#structs-with-no-fields) takes no register, so the next parameter takes its register. |
 | `x0` | A value result or an address result. |
 | `x0` to `x7` | A struct result: `xk` is field k, in the order of the declaration. |
-| `x0`, `x1` | An `Option` result: `x0` is 0 for `.None` and not 0 for `.Some`, 1 for `.Some(v)`, and `x1` is the value of `.Some`. A `Result` result: `x0` is 0 for `.Err` and 1 for `.Ok`, and `x1` is the value of the variant, so `?` on a call returns `x0` and `x1` of the call with no move. The result of an enum with values: `x0` is the tag, and `x1` is the value of the variant. A slice result: `x0` is the address, and `x1` is the length. |
+| `x0` to `x7` | An `Option` result: `x0` is 0 for `.None` and not 0 for `.Some`, 1 for `.Some(v)`, and the value of `.Some` is in `x1`, or from `x1` for a struct or a slice. A `Result` result: `x0` is 0 for `.Err` and 1 for `.Ok`, and the value of `.Ok` is from `x1`, and that of `.Err` in `x1`, so `?` on a call returns `x0` and `x1` of the call with no move. `return .None` sets only `x0`. The result of an enum with values: `x0` is the tag, and `x1` is the value of the variant. A slice result: `x0` is the address, and `x1` is the length. |
 | `x9` to `x17` | Expression values: `x9` at depth 0, `x10` at depth 1, and so on. An expression deeper than `x17` is an error. Also the homes that hold no value at a call. |
 | `x18` | Not used. |
 | `x19` to `x28` | Homes of locals, loop values, and values that wait while a call runs. A callee saves them, so a home there keeps its value at a call. |
@@ -528,7 +528,7 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | `~x` | One `mvn`, and one `ubfx` for a type below 64 bits. |
 | `a == b` as a value | `cmp` and `cset`. |
 | An `if` or `for` condition | One branch: `tbz` or `tbnz` for a one-bit field, `cmp` and `b.cond` for a comparison, and `cbz` or `cbnz` for another value. `x == 0` and `x != 0` are `cbz` or `cbnz` on `x`, and `tbz` or `tbnz` when `x` is `y & c` with one bit in the constant `c`. `!` adds no instruction. |
-| An `if` or `match` value | The code of the statement, and each block puts its value in one register: the home of the local, x0 for `return`, or a scratch register. A value in two registers, an `Option`, a `Result`, an enum with values, or a slice, is in x0 and x1, as a result is. A `match` value without `_` has a `brk #0` for a value that no variant has. |
+| An `if` or `match` value | The code of the statement, and each block puts its value in one register: the home of the local, x0 for `return`, or a scratch register. A value in two or more registers, an `Option`, a `Result`, an enum with values, or a slice, is in x0 and the registers after it, as a result is. A `match` value without `_` has a `brk #0` for a value that no variant has. |
 | A loop with a condition | The test is after the body, so each pass has one branch. |
 | `break`, `continue` | One `b`. `if c { break }` and `if c { continue }` are one branch on `c`, as a condition is. A `continue` at the end of a loop body adds no code. |
 | A range loop | Its variable and its end are in homes. The test is `cmp` and `b.lo`. A constant end that fits in the `cmp`, such as `0 ..< 512`, has no home. |

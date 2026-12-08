@@ -7,12 +7,14 @@ summary: Parameters, results, never, results that must be used, linear values an
 
 `fn name(parameters) -> Result { body }` declares a function. A parameter
 is `name: Type`. A function has at most 8 parameters, and they take at
-most 8 registers: an `Option`, a [`Result`](/docs/options/#result), an
-[enum with values](/docs/enums-and-bit-structs/#enums-with-values), and
+most 8 registers: an
+[enum with values](/docs/enums-and-bit-structs/#enums-with-values) and
 a [slice](/docs/addresses/#slices) take two, a
 [struct value](/docs/structs/#struct-values) takes one for each field,
-and a [struct with no fields](/docs/structs/#structs-with-no-fields)
-takes none, so it does not count. A function without `->` returns no
+an `Option` and a [`Result`](/docs/options/#result) take one for the tag
+and then those of the value, and a
+[struct with no fields](/docs/structs/#structs-with-no-fields) takes
+none, so it does not count. A function without `->` returns no
 value.
 
 ```wyst
