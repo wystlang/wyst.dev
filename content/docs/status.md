@@ -117,7 +117,8 @@ This page lists both sides.
   position takes one.
 - `#[big_endian]` fields of plain structs and `#[big_endian]` registers.
 - `#[below(n)]` fields of plain structs: a load traps on a value that is
-  not below `n`, and a store needs a proof of its value.
+  not below `n`, or runs its `else` block, and a store needs a proof of
+  its value.
 - `#[below(n)]` parameters, whose arguments need a proof that they are
   below `n`, and call cycles in which each call gives the parameter with
   a limit of the callee that of the caller plus a constant, which the

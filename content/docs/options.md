@@ -85,6 +85,27 @@ a `never` function such as `trap()`, `for {}`, or an `asm -> never` block.
 `find(table, 0) else { trap() }` drops the value of `.Some`. It states that
 the key must be in the table.
 
+`else` also takes the `load` of a field with a limit, as
+[Fields with a limit](/docs/structs/#fields-with-a-limit) gives. The
+block runs in place of the trap when the value is not below the limit, so
+a bad value in memory that another domain writes does not stop the code:
+
+```wyst
+// A note of another domain, which can be hostile.
+struct Note {
+  #[below(8)] slot: u64
+}
+
+fn mark(table: @var [8]u64, note: @Note) -> bool {
+  const slot = load(@note.slot) else { return false }
+  store(@table[slot], 1)
+
+  return true
+}
+```
+
+`?` does not take such a `load`, because its value is not an `Option`.
+
 `return value else { ... }` returns the value of `.Some`, so the function
 has the result type of that value, as `const x: T = value else { ... }`
 has:

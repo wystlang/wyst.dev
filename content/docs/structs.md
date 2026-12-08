@@ -350,9 +350,59 @@ value: one compare and one branch, as `/` tests its divisor. A `load` of
 an `Option` of the struct loads and tests the field only for a tag that
 is not 0, so a `.None` does not trap on the bytes of the field, as
 [Options of struct values in memory](/docs/options/#options-of-struct-values-in-memory)
-gives. A field whose bad value must not stop the code, such as a count
-in a message of another domain, has no limit, and the code tests its
-value. The attribute does not change the layout.
+gives. The attribute does not change the layout.
+
+The `load` of a field with a limit can have an `else` block. The block
+runs in place of the trap when the value is not below the limit, and it
+must not reach its end, as the `else` block of an
+[Option](/docs/options/#unwrap-with-else) must. Thus a field whose bad
+value must not stop the code, such as a count in a message of another
+domain, has a limit too, and the code that receives the message loads it
+with an `else` block. The value after the statement keeps the highest
+value of the load, `n - 1`:
+
+```wyst
+const host_limit: u64 = 32
+
+// A note of another domain, which can be hostile.
+struct Note {
+  #[below(host_limit + 1)] count: u64
+  bytes: [host_limit]u8
+}
+
+// Gives the sum of the bytes of the host of `note`, or 0 for a bad note.
+fn sum(note: @Note) -> u64 {
+  const count = load(@note.count) else { return 0 }
+
+  var total: u64 = 0
+
+  for i in 0 ..< count {
+    total += widen(load(@note.bytes[i]))
+  }
+
+  return total
+}
+```
+
+`const`, `var`, `return`, and a statement that drops the value take the
+block. `else` after another `load` that gives no `Option`, such as of a
+field with no limit, is an error, because each value of that load is
+correct:
+
+```wyst fails
+struct Note {
+  count: u64
+}
+
+fn read(note: @Note) -> u64 {
+  const count = load(@note.count) else { return 0 }
+  return count
+}
+```
+
+```text
+main.wyst:6:17: error: `else` after `load` takes an `Option` or a field with a limit, and this load of u64 has no limit
+```
 
 The value of the field in a `store`, in a struct literal, and in a
 constant table needs a proof that it is below `n`, as an index does. A
