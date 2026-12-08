@@ -433,12 +433,13 @@ fn sum_table(table: @[4]u32) -> u64 {
 }
 ```
 
-The element is a `bool`, an integer, an enum without values, or a
-`#[bits]` struct, which one load gives. A `for` over a slice or an array
-of another type, such as a plain struct or an enum with values, is not
-implemented now. `for i in 0 ..< len(s)` and `@s[i]` give the address of
-each element. An array of no elements gives no pass, so its loop needs no
-proof of an index.
+The element is a `bool`, an integer, an enum without values, a
+`#[bits]` struct, an address, or a `string`, which one load gives. A
+`for` over a slice or an array of another type, such as a plain struct,
+an enum with values, or an `Option`, is not implemented now.
+`for i in 0 ..< len(s)` and `@s[i]` give the address of each element. An
+array of no elements gives no pass, so its loop needs no proof of an
+index.
 
 ## break and continue
 
@@ -525,6 +526,7 @@ now:
 - `match` on a value that is not an integer, an enum, an `Option`, or a
   `Result`, and a pattern in `.V(p)` other than a new local or `_`;
 - labels (`name:`) and `goto`;
-- `for x in s` over a slice or an array of a type other than an integer,
-  an enum without values, or a `#[bits]` struct;
+- `for x in s` over a slice or an array of a type other than a `bool`,
+  an integer, an enum without values, a `#[bits]` struct, an address, or
+  a `string`;
 - a `match` value of a slice, also in a block of an `if` value.

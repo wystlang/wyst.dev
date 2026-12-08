@@ -21,7 +21,7 @@ name. A field and an argument can.
 | `var` | Declares a variable. | module variables, and locals of `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value |
 | `if` | Runs a block when a condition is true. | yes |
 | `else` | The other block of `if`, or the block of an unwrap. | yes |
-| `for` | The one loop. | `for {}`, `for c {}`, `for i in a ..< b {}`, `for i in a ..= b {}`, `for x in "text" {}`, and `for x in s {}` of a slice; not `for x in` an array |
+| `for` | The one loop. | `for {}`, `for c {}`, `for i in a ..< b {}`, `for i in a ..= b {}`, `for x in "text" {}`, and `for x in s {}` of a slice or of the address of an array |
 | `break` | Leaves a loop. | yes |
 | `continue` | Starts the next pass of a loop. | yes |
 | `return` | Leaves a function. | yes |
