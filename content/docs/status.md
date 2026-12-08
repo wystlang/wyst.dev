@@ -182,7 +182,7 @@ kernel needs it:
 | A variant with a value as the left operand of `==` or `!=`, such as `.Some(v) == x` | Write `x == .Some(v)`. A variant without a value, such as `.None`, can be either operand. |
 | A left operand without a type of its own, such as `widen(end(xfer v))`, that gives a linear value away or consumes it, as `_ = v` does, or that has a `?`, a `return`, or a `break` or `continue` that leaves it, in a comparison, in the value of a `const` without a type, or as the start of a range | Give its value to a local with a type first, as in `const n: u32 = widen(end(xfer v))`. |
 | A `match` value of a slice, also in a block of an `if` value | `return` the value in each block of a `match` statement. |
-| `for x in` a slice or an array of a type other than a `bool`, an integer, an enum without values, or a `#[bits]` struct, such as a plain struct | Use `for i in 0 ..< len(s)` and `@s[i]`. |
+| `for x in` a slice or an array of a type other than a `bool`, an integer, an enum without values, a `#[bits]` struct, an address, or a `string`, such as a plain struct, an enum with values, or an `Option` | Use `for i in 0 ..< len(s)` and `@s[i]`. |
 | A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value, such as a `string` that is not in an `Option`, or a `Result` | Use a `const`, put the `string` in an `Option`, or unwrap the `Result` with `else`, `?`, or `match`. |
 | A bound of a difference against a local, such as `len(s) - 1` against `len(s)` for `@s[len(s) - 1]` | Put the difference in a `const` local, and test it: `if at >= len(s) { return }`. |
 | `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
