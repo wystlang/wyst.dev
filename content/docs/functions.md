@@ -93,9 +93,11 @@ main.wyst:1:16: error: a second parameter `a`
 gives it the limit `n`, a constant from 1 to the highest value of the
 type, as for a [field with a limit](/docs/structs/#fields-with-a-limit).
 Each argument needs a proof that it is below `n`, as an
-[index](/docs/index-proofs/) does, so the highest value of the parameter
-is `n - 1`, and the call has no test at run time. Here `index` is at most
-5, so the shift amount `index << 3` is at most 40:
+[index](/docs/index-proofs/) does, so the parameter is at most `n - 1`,
+and the call has no test at run time. The parameter is also at most the
+highest value of its arguments, as for each
+[parameter](/docs/index-proofs/#parameters-and-variables). Here `index`
+is at most 5, so the shift amount `index << 3` is at most 40:
 
 ```wyst
 const address: u64 = 0x0256_616c_6501
@@ -145,8 +147,9 @@ then rises along each path of the cycle and stays below each limit, so a
 stack holds at most `n` frames of a function of the cycle with the limit
 `n`, and the check counts each of these frames, as
 [Stacks](/docs/layout-files/#stacks) gives. A call in the body of an
-inline function is in the code of its caller, so it does not count as a
-call of the cycle.
+inline function is in the code of its caller, and the compiler does not
+take its argument as the parameter of that caller plus a constant, so a
+cycle with such a call is an error.
 
 The code, not the compiler, tests the level before the call, so input
 with too many levels gets a result and no trap. Here `skip` moves past a
@@ -173,7 +176,7 @@ fn skip(values: @[]u8, at: u64, #[below(levels)] level: u64) -> Option<u64> {
     return .None
   }
 
-  for i in 0 ..< count {
+  for _ in 0 ..< count {
     const after = skip(values, next, level + 1)?
     next = after
   }
