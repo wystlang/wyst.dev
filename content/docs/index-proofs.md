@@ -242,10 +242,10 @@ fn mark(table: @var [4]u64, page: u64) {
 }
 ```
 
-The checker proves the values of a parameter or a module variable from the
-calls or the writes only after it has checked each body, so they give only
-the number of their type, such as 65535 for a `u16`, and a `u64` gives no
-number:
+The checker proves the values of a parameter, a module variable, or a
+local `var` from the calls, the writes, or the assignments only after it
+has checked each body, so they give only the number of their type, such
+as 65535 for a `u16`, and a `u64` gives no number:
 
 ```wyst fails
 fn mark(table: @[4]u64, page: u64) {
@@ -390,10 +390,13 @@ fn mark(table: @var [4]u64, cursor: @u64) {
 
 ## Parameters and variables
 
-An index can also be a parameter or a module variable. When the checker
-has checked each body, it proves each value that the index can get: each
-argument of each call of the function, or the first value and each write
-of the variable. A value that is itself a parameter or a variable gets the
+An index can also be a parameter, a module variable, or a local `var`.
+When the checker has checked each body, it proves each value that the
+index can get: each argument of each call of the function, the first
+value and each write of the module variable, or the first value and the
+value of each assignment of the local `var`, as
+[Values of a local variable](#values-of-a-local-variable) gives. A value
+that is itself a parameter, a module variable, or a local `var` gets the
 same proof. The error names the first argument or value that the checker
 cannot prove.
 
@@ -586,10 +589,13 @@ When no `break` ends the loop, the false condition holds after it. Thus
 after `for n >= 8 { n -= 8 }`, `n` is at most 7.
 
 An assignment removes each bound of the `var`, of a sum with it, and
-against it, so a condition before it does not prove the index after it:
+against it, so a condition before it does not prove the index after it.
+The index then needs each value of the `var`, as
+[Values of a local variable](#values-of-a-local-variable) gives, and
+`i += 2` can give 8:
 
 ```wyst fails
-fn mark(table: @[8]u64, start: u64) {
+fn mark(table: @var [8]u64, start: u64) {
   var i = start
   if i < 7 {
     i += 2
@@ -599,7 +605,7 @@ fn mark(table: @[8]u64, start: u64) {
 ```
 
 ```text
-main.wyst:5:18: error: the checker cannot prove that the index is less than 8
+main.wyst:4:5: error: the checker cannot prove that this value is less than 8
 ```
 
 After an `if` or a `match`, the `var` has no bound from before the
@@ -631,7 +637,8 @@ A pass of a loop can come after a pass that assigns the `var`. Thus in a
 loop whose body assigns the `var`, the `var` has no bound from before the
 loop, also when the path of that assignment then returns or ends the
 loop. This holds in the condition of `for cond {}`, in the body, and
-after the loop:
+after the loop. Thus the index in this loop needs each value of `i`, and
+`i += 1` can give 8:
 
 ```wyst fails
 fn mark(table: @var [8]u64, start: u64, count: u64) {
@@ -650,16 +657,65 @@ fn mark(table: @var [8]u64, start: u64, count: u64) {
 ```
 
 ```text
-main.wyst:6:18: error: the checker cannot prove that the index is less than 8
+main.wyst:9:7: error: the checker cannot prove that this value is less than 8
 ```
 
 An `undo` block runs at a later return, and an assignment before that
 return can change a `var`. Thus in the block, a `var` has only the
-highest value of its type, also when no statement assigns it.
+highest value of its type and the proof of its values, also when no
+statement assigns it.
 
-When a call passes a `u64` local `var` with no bound, the argument has no
-proof, so an index that uses the parameter gives the error at the call,
-as [Parameters and variables](#parameters-and-variables) gives.
+### Values of a local variable
+
+When no bound proves an index that is a local `var` of a `uN`, the
+checker proves each value of the `var`, as it proves the values of a
+module variable in [Parameters and variables](#parameters-and-variables):
+the first value and the value of each assignment must each be less than
+the length. The same proof holds for a shift amount, a field value of a
+`#[bits]` literal, and the value of a field with a limit. Here `start` is
+0 or `at + 1`, so it is at most 32, also in the loop after an
+assignment:
+
+```wyst
+fn labels(table: @var [33]u64, name: @[]u8) {
+  const count = len(name)
+  if count > 32 { return }
+
+  var start: u64 = 0
+
+  for at in 0 ..< count {
+    if load(@name[at]) == 0x2e {
+      store(@table[start], at)
+      start = at + 1
+    }
+  }
+
+  store(@table[start], count)
+}
+```
+
+The value of `i += 1` reads `i`, and a `u64` `var` with no bound gives no
+number, so the value has none. The error names the first value that the
+checker cannot prove:
+
+```wyst fails
+fn mark(table: @var [8]u64, count: u64) {
+  var i: u64 = 0
+
+  for _ in 0 ..< count {
+    store(@table[i], 1)
+    i += 1
+  }
+}
+```
+
+```text
+main.wyst:6:5: error: the checker cannot prove that this value is less than 8
+```
+
+When a call passes a local `var`, the argument gets the proof of the
+values of the `var`, as
+[Parameters and variables](#parameters-and-variables) gives.
 
 ## Slices
 

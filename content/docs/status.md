@@ -130,8 +130,9 @@ This page lists both sides.
   order, the highest values of types, field widths, loads of fields with
   a limit, range loops, conditions, also of `for cond {}` and on a local
   `var` until an assignment, `match` arms, `if` and `match` values, calls,
-  and writes, the proofs of slices from bounds against a local and
-  lowest values, and the lowest values of the lengths of slice results.
+  writes, and the first value and the assignments of a local `var`, the
+  proofs of slices from bounds against a local and lowest values, and the
+  lowest values of the lengths of slice results.
 - Enums as the type of bit fields, constants, parameters, locals, local
   `var`s, results, and fields of plain structs, `pub` enums, enums with
   values as the type of parameters, locals, local `var`s, results, and
