@@ -7,7 +7,7 @@ summary: Option results, parameters, locals, fields, and values, match, else blo
 
 `Option<T>` is a value of type `T`, or no value. `T` is a value type, an
 enum without values, a `#[bits]` struct, an address type, a slice type, or
-a [struct value](/docs/structs/#struct-values) with at most 7 fields, as
+a [struct value](/docs/structs/#struct-values) of at most 7 registers, as
 [Options of structs and slices](#options-of-structs-and-slices) shows. Its
 variants are `.Some(value)` and `.None`. An `Option` is the type of a
 function result, of a parameter, and of a local `const`, and memory holds
@@ -628,8 +628,8 @@ fn minutes(text: @[]u8) -> Option<u64> {
 }
 ```
 
-A value takes at most 8 registers, so a struct in an `Option` has at most
-7 fields:
+A value takes at most 8 registers, so a struct in an `Option` takes at
+most 7:
 
 ```wyst fails
 struct Eight {
@@ -649,7 +649,7 @@ fn first() -> Option<Eight> {
 ```
 
 ```text
-main.wyst:12:22: error: an `Option` of struct `Eight`, which has 8 fields, takes 9 registers, but a value takes at most 8
+main.wyst:12:22: error: an `Option` of struct `Eight`, whose value takes 8 registers, takes 9, but a value takes at most 8
 ```
 
 ## Option fields

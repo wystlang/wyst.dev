@@ -373,8 +373,9 @@ limit, are not implemented now.
 
 `store(p, { f = v, ... })` writes the full struct at the address `p`.
 Each named field gets its value, with the rules of a `store` of that
-field. A field that is a plain struct takes a nested literal. Each other
-byte is 0, padding included, so a message or a frame keeps no old byte.
+field. A field that is a plain struct takes a nested literal, or a
+[struct value](#struct-values) of its type. Each other byte is 0, padding
+included, so a message or a frame keeps no old byte.
 
 ```wyst
 struct Header {
@@ -606,14 +607,16 @@ main.wyst:10:8: error: a call or an `if` or `match` value as an argument of Mark
 ## Struct values
 
 A plain struct whose fields are `bool` values, integers, enums without
-values, or `#[bits]` structs is also a value: the type of a parameter, a
-local `const`, a result, and the value of `.Some` of an
-[`Option`](/docs/options/#options-of-structs-and-slices) and of `.Ok` of
-a [`Result`](/docs/options/#result). The value takes one register for
-each field, in the order of the declaration. Thus a struct value has at
-most 8 fields, and at most 7 in an `Option` or a `Result`, which also
-takes a register for its tag, and a parameter of it counts its fields in
-the 8 registers of the parameters of a
+values, `#[bits]` structs, or plain structs with such fields is also a
+value: the type of a parameter, a local `const` or `var`, a result, an
+`if` or `match` value, a field of a struct value, and the value of
+`.Some` of an [`Option`](/docs/options/#options-of-structs-and-slices)
+and of `.Ok` of a [`Result`](/docs/options/#result). The value takes one
+register for each field, in the order of the declaration, and a field
+that is a struct takes the registers of its own fields there. Thus a
+struct value takes at most 8 registers, and at most 7 in an `Option` or
+a `Result`, which also takes a register for its tag, and a parameter of
+it counts its registers in the 8 registers of the parameters of a
 [function](/docs/functions/#declaring-a-function).
 
 A struct literal gives the value where its position gives the type, and
@@ -668,10 +671,91 @@ main.wyst:6:16: error: the checker cannot prove that the index is less than 8
 `slot.index & 7` is at most 7, so it proves the index. A field that is
 big-endian in memory holds the normal integer.
 
+A field that is a struct gives a value of that struct, so `menu.area.top`
+reads one field of it, and a literal gives it a nested literal or a
+value. An `if` or `match` value of a struct gives the registers of the
+block that runs. `store(p, v)` of a struct value `v` writes each field of
+`v`, and 0 in each byte of padding, as a literal that names each field
+does:
+
+```wyst
+struct Box {
+  left: u64
+  top: u64
+  width: u64
+  height: u64
+}
+
+struct Menu {
+  area: Box
+  count: u64
+}
+
+fn grown(b: Box) -> Box {
+  return { left = b.left - 1, top = b.top - 1, width = b.width + 2, height = b.height + 2 }
+}
+
+fn join(at: @var Box, area: Box) {
+  const held = load(at)
+  store(at, if held.width == 0 { area } else { grown(held) })
+}
+
+fn menu(area: Box, count: u64) -> Menu {
+  return { area = area, count = count }
+}
+
+fn bottom(m: Menu) -> u64 {
+  return m.area.top + m.area.height
+}
+```
+
+An assignment to a local `var` of a struct takes a value of the whole
+struct. The value can read the fields of the `var`, which keep their
+values from before the assignment. A field of the `var` has the highest
+value of its type, as a `var` has, so an index needs a mask or a
+condition:
+
+```wyst
+struct Point {
+  x: u64
+  y: u64
+}
+
+fn walk(steps: u64) -> Point {
+  var p: Point = { x = 1 }
+
+  for i in 0 ..< steps {
+    p = { x = p.y + i, y = p.x }
+  }
+
+  return p
+}
+```
+
+A field of the `var` is not a target, because the value of the `var` is
+its registers, and an assignment gives a value to each of them:
+
+```wyst fails
+struct Point {
+  x: u64
+  y: u64
+}
+
+fn moved(by: u64) -> u64 {
+  var p: Point = { x = 1 }
+  p.x = by
+
+  return p.x
+}
+```
+
+```text
+main.wyst:8:3: error: a field of struct variable `p` is not a target; an assignment to `p` takes a value of the whole struct
+```
+
 These forms are not implemented now: a value of a struct with a field of
-another type, such as an array or an address, a local `var` of a struct,
-an `Option` of a struct in memory, an `if` or `match` value of a struct,
-and `@` of a struct local or parameter. A struct value in a naked
+another type, such as an array or an address, an `Option` of a struct in
+memory, and `@` of a struct local or parameter. A struct value in a naked
 function is an error, because such a function keeps one parameter in
 each register.
 
@@ -679,7 +763,7 @@ A literal names the fields in any order, but the value has them in the
 order of the declaration. Thus a literal in another order with a call or
 a register read is not implemented now, because the calls and the reads
 would not run in the order of the source. A module variable cannot hold
-a struct, and `store` writes a struct only from a literal now.
+a struct.
 
 A parameter or a result of a `pub` function that is a value of a plain
 struct or of a `#[bits]` struct that is not `pub`, also in an `Option`,

@@ -63,7 +63,7 @@ fn init() {
 
 | Registers | Use |
 | --- | --- |
-| `x0` to `x7` | Parameters. A [slice](/docs/addresses/#slices) parameter takes two registers, as its argument does: its address, and then its length. A [struct value](/docs/structs/#struct-values) takes one register for each field, in the order of the declaration. A [struct with no fields](/docs/structs/#structs-with-no-fields) takes no register, so the next parameter takes its register. |
+| `x0` to `x7` | Parameters. A [slice](/docs/addresses/#slices) parameter takes two registers, as its argument does: its address, and then its length. A [struct value](/docs/structs/#struct-values) takes one register for each field, in the order of the declaration, and a field that is a struct takes the registers of its own fields there. A [struct with no fields](/docs/structs/#structs-with-no-fields) takes no register, so the next parameter takes its register. |
 | `x0` | A value result or an address result. |
 | `x0` to `x7` | A struct result: `xk` is field k, in the order of the declaration. |
 | `x0` to `x7` | An `Option` result: `x0` is 0 for `.None` and not 0 for `.Some`, 1 for `.Some(v)`, and the value of `.Some` is in `x1`, or from `x1` for a struct or a slice. A `Result` result: `x0` is 0 for `.Err` and 1 for `.Ok`, and the value of `.Ok` is from `x1`, and that of `.Err` in `x1`, so `?` on a call returns `x0` and `x1` of the call with no move. `return .None` sets only `x0`. The result of an enum with values: `x0` is the tag, and `x1` is the value of the variant. A slice result: `x0` is the address, and `x1` is the length. |

@@ -528,5 +528,4 @@ now:
   `for x in @a[0 ..]` gives;
 - `for x in s` over a slice of a type other than an integer, an enum
   without values, or a `#[bits]` struct;
-- a `match` value of a slice, also in a block of an `if` value, and an
-  `if` or `match` value of a plain struct with fields.
+- a `match` value of a slice, also in a block of an `if` value.

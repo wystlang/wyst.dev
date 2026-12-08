@@ -33,18 +33,19 @@ This page lists both sides.
   addresses of one target type, and two `Option` values.
 - Functions with up to 8 parameters in 8 registers, value, struct,
   `Option`, and `Result` results, `never`, and `#[inline]`. A struct
-  value takes one register for each field, and a struct with no fields
+  value takes one register for each field, also for each field of a
+  struct that it holds, and a struct with no fields
   takes no register. A call result is an operand, an argument, or the value of an
   assignment.
 - `if` with `else` and `else if`, `match` on an integer, an enum, or an
   enum with values, with `.V(v)` patterns, `if`
-  and `match` as values, also of an `Option`, of a `Result`, and of an
-  enum with values,
+  and `match` as values, also of an `Option`, of a `Result`, of an
+  enum with values, and of a struct value,
   `for` in five forms, with `..<` and `..=`
   ranges and over a slice, `break`, `continue`, and `return`.
 - `Option` results, parameters, and local constants of a value type, an
-  enum, a `#[bits]` struct, an address, a slice, or a struct value with at
-  most 7 fields, local `var`s of an `Option` of an address, `Option`
+  enum, a `#[bits]` struct, an address, a slice, or a struct value of at
+  most 7 registers, local `var`s of an `Option` of an address, `Option`
   fields and other memory of an integer or an enum without values, with
   `load` and `store`, `else` unwrap, also as `return value else { ... }`,
   `?`, `undo` blocks, which run before each return of `.None`, `match`
@@ -60,11 +61,13 @@ This page lists both sides.
   parameters, which take a linear value, parameters that lend it, and
   `undo` blocks that give it away.
 - Plain structs, struct values and structs with no fields as the type of
-  parameters, local constants, and results, struct values in an `Option`
-  and a `Result`, struct literals, field reads, `load` of a struct value,
+  parameters, local constants, and results, local `var`s of struct
+  values, struct values in an `Option`, in a `Result`, and in a field of
+  a struct value, struct literals, field reads, `load` of a struct value,
   `size_of`, `field_offset`, address types, address constants, also `pub`,
   address and slice results of `pub` functions, places, `load`, `store`,
-  `store` of a struct literal with nested literals and array literals,
+  `store` of a struct literal with nested literals, struct values, and
+  array literals, and of a struct value,
   `store` at an array of `load` of another array, which copies it, and of
   an array literal, also `[]`, which writes 0 in each element, `bitcast`,
   `widen`, and `truncate`.
@@ -173,10 +176,10 @@ kernel needs it:
 | A range loop on signed values, such as `i32` values | Use a `for cond {}` loop on a local `var`. |
 | A variant with a value as the left operand of `==` or `!=`, such as `.Some(v) == x` | Write `x == .Some(v)`. A variant without a value, such as `.None`, can be either operand. |
 | A left operand without a type of its own, such as `widen(end(xfer v))`, that gives a linear value away or consumes it, as `_ = v` does, or that has a `?`, a `return`, or a `break` or `continue` that leaves it, in a comparison, in the value of a `const` without a type, or as the start of a range | Give its value to a local with a type first, as in `const n: u32 = widen(end(xfer v))`. |
-| A `match` value of a slice, also in a block of an `if` value, and an `if` or `match` value of a plain struct with fields | `return` the value in each block of a `match` statement. |
+| A `match` value of a slice, also in a block of an `if` value | `return` the value in each block of a `match` statement. |
 | `for x in` an array | Use `for x in @a[0 ..]`. |
 | `for x in` a slice of a type other than a `bool`, an integer, an enum without values, or a `#[bits]` struct, such as a plain struct | Use `for i in 0 ..< len(s)` and `@s[i]`. |
-| A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, a slice, and an `Option` of an address, such as an address that is not in an `Option` | Use a `const`, or put the address in an `Option`. |
+| A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, a slice, a struct value, and an `Option` of an address, such as an address that is not in an `Option` | Use a `const`, or put the address in an `Option`. |
 | `var x = f() else { trap() }` | Use `const y = f() else { trap() }`, then `var x = y`. |
 | A bound of a difference against a local, such as `len(s) - 1` against `len(s)` for `@s[len(s) - 1]` | Put the difference in a `const` local, and test it: `if at >= len(s) { return }`. |
 | `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
@@ -196,7 +199,7 @@ kernel needs it:
 | A local `var`, a module constant, and memory of a linear type | Keep the value in a local `const` or a parameter. |
 | The check of a linear value on a path that ends at a call of a `never` function other than `trap`, or at an `asm` block with the output `never` | No error: the path keeps the value. |
 | Devices and the vector table of another module, and `pub` on a device | A module uses only the `pub` functions, constants, plain structs, `#[bits]` structs, register maps, enums, and system registers, and `@m.f` of the `pub` functions of another module. |
-| A plain struct with fields as a module variable, a local `var`, or an `Option` in memory, an `Option` of a struct with 8 fields, a value of a struct with a field of another type, such as an array, a struct value in a naked function, and `@` of a struct local or parameter | Use a local `const` or the address of the struct. |
+| A plain struct with fields as a module variable or an `Option` in memory, an `Option` of a struct whose value takes 8 registers, a value of a struct with a field of another type, such as an array, a struct value in a naked function, and `@` of a struct local or parameter | Use a local `const` or the address of the struct. |
 | A local `var` or an `Option` of a struct with no fields, and an argument of it that is a call or an `if` or `match` value | Use a local `const`. |
 | A value of a plain struct or of a `#[bits]` struct that is not `pub`, also of a struct with no fields and in an `Option`, as a parameter or a result of a `pub` function, and a `pub` constant or constant table of such a struct | Make the struct `pub`. |
 | A field of a `pub` struct whose type is a plain struct or a `#[bits]` struct that is not `pub`, or an array of one | Make the struct of the field `pub`. |

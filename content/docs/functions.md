@@ -11,8 +11,9 @@ most 8 registers: an
 [enum with values](/docs/enums-and-bit-structs/#enums-with-values) and
 a [slice](/docs/addresses/#slices) take two, a
 [struct value](/docs/structs/#struct-values) takes one for each field,
-an `Option` and a [`Result`](/docs/options/#result) take one for the tag
-and then those of the value, and a
+also for each field of a struct that it holds, an `Option` and a
+[`Result`](/docs/options/#result) take one for the tag and then those of
+the value, and a
 [struct with no fields](/docs/structs/#structs-with-no-fields) takes
 none, so it does not count. A function without `->` returns no
 value.
@@ -89,8 +90,8 @@ main.wyst:1:16: error: a second parameter `a`
 A result is a value type, an enum, a `#[bits]` struct, a
 [struct value](/docs/structs/#struct-values), a struct with no fields,
 an address type, a [slice](/docs/addresses/#slices) type,
-[`string`](/docs/values/#strings), `Option<T>`, `Result<T, E>`, or `never`. A result takes at most 8 registers, so a struct result has
-at most 8 fields. A result of a `#[bits]` struct type, also in an
+[`string`](/docs/values/#strings), `Option<T>`, `Result<T, E>`, or `never`. A result takes at most 8 registers, so a struct result takes
+at most 8. A result of a `#[bits]` struct type, also in an
 `Option`, takes only a value of that type, as a parameter does. A function with a result must not reach the end of its
 body.
 Each path ends with `return`, with a call to a `never` function such as

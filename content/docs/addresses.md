@@ -1450,8 +1450,10 @@ fn reuse(slot: @var Slot, object: u64) {
 ```
 
 At the address of a plain struct, `store` takes a
-[struct literal](/docs/structs/#struct-literals) and writes the full
-struct: each named field, and 0 in each other byte.
+[struct literal](/docs/structs/#struct-literals), or a
+[struct value](/docs/structs/#struct-values), and writes the full
+struct: each named field, or each field of the value, and 0 in each
+other byte.
 
 ```wyst
 struct Descriptor {
@@ -1467,8 +1469,9 @@ fn give(descriptor: @var Descriptor, buffer: u64) {
 ```
 
 `load` of a whole struct gives a [struct value](/docs/structs/#struct-values)
-when each field is a `bool`, an integer, an enum without values, or a
-`#[bits]` struct. `load` of another struct is not implemented now.
+when each field is a `bool`, an integer, an enum without values, a
+`#[bits]` struct, or a plain struct with such fields. `load` of another
+struct is not implemented now.
 
 At the address of an array `[N]T`, `store` takes `load` of the address of
 another array of N elements of type `T`, and copies it, or an array
