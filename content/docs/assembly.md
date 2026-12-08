@@ -94,10 +94,9 @@ inputs. A block has at most 9 inputs. A typed input, `name: T in xN`, is
 not implemented now.
 
 [`bitcast`](/docs/addresses/#bitcast) of an `@var` address of memory, or
-of an `@var` slice local or parameter, gives the address as a `u64`, so it
-is an input. A line that uses that `u64` as an address asserts that each
-access stays in the memory of the address, which the compiler does not
-check. An integer has no access, so `bitcast` gives no `u64` of a
+of an `@var` slice, gives the address as a `u64`, so it is an input. A
+line that uses that `u64` as an address asserts that each access stays
+in the memory of the address, which the compiler does not check. An integer has no access, so `bitcast` gives no `u64` of a
 read-only address, such as the address of a constant table or of a byte
 of a string:
 
@@ -755,7 +754,8 @@ compiler needs a register after these blocks. Each input of these blocks
 needs `in xN`, these blocks have no address input, and they have no
 output. A line can read a parameter of the function in its register and
 store through it, so the function takes each address and slice parameter
-as `@var`, and a `string` parameter is an error:
+as `@var`, also in an `Option` or a `Result`, and a `string` parameter,
+also in an `Option` or a `Result`, is an error:
 
 ```wyst fails
 fn halt(record: @u64) -> never {

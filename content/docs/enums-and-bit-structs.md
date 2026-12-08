@@ -121,8 +121,9 @@ fn known() -> bool {
 ```
 
 An enum is also the type of the value of `Some` of an
-[`Option`](/docs/options/), as in `Option<Call>`. A module variable of an
-enum type is not implemented now.
+[`Option`](/docs/options/), as in `Option<Call>`, also in memory and in
+a module variable. A module variable of an enum type is not implemented
+now.
 
 ## Enums with values
 
@@ -552,9 +553,10 @@ must have its fixed value. A value at run time, such as a `load` of an
 entry, keeps its bits.
 
 The struct type is also the type of the value of `Some` of an
-[`Option`](/docs/options/), and `const entry = f() else { trap() }` keeps
-the struct type of the value. A module variable of the struct type is not
-implemented now.
+[`Option`](/docs/options/), also in memory and in a module variable, as
+[Option fields](/docs/options/#option-fields) gives, and
+`const entry = f() else { trap() }` keeps the struct type of the value. A
+module variable of the struct type is not implemented now.
 
 ## pub and linear
 

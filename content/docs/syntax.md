@@ -103,7 +103,9 @@ as [Structs](/docs/structs/#big-endian-fields) and
 before a register can only be `#[big_endian]`, as
 [Registers and devices](/docs/registers/#big-endian-registers) gives. An
 attribute before a bit field is an error.
-Only a `#[mmio(address)]` or `#[sysreg]` `const` has no initializer.
+Only a `#[mmio(address)]`, `#[sysreg]`, or
+[`#[file("path")]`](/docs/constants-and-variables/#files-of-data) `const`
+has no initializer.
 
 ## Types
 

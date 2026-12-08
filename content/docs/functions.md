@@ -7,12 +7,15 @@ summary: Parameters, results, never, results that must be used, linear values an
 
 `fn name(parameters) -> Result { body }` declares a function. A parameter
 is `name: Type`. A function has at most 8 parameters, and they take at
-most 8 registers: an `Option`, an
-[enum with values](/docs/enums-and-bit-structs/#enums-with-values), and
-a [slice](/docs/addresses/#slices) take two, a
+most 8 registers: an
+[enum with values](/docs/enums-and-bit-structs/#enums-with-values) and
+a [slice](/docs/addresses/#slices) take two; a
 [struct value](/docs/structs/#struct-values) takes one for each field,
-and a [struct with no fields](/docs/structs/#structs-with-no-fields)
-takes none, so it does not count. A function without `->` returns no
+but a field that is a plain struct takes those of its own fields; an
+`Option` and a [`Result`](/docs/options/#result) take one for the tag
+and then those of the value; and a
+[struct with no fields](/docs/structs/#structs-with-no-fields) takes
+none, so it does not count. A function without `->` returns no
 value.
 
 ```wyst
@@ -31,8 +34,9 @@ A parameter has a value type, an
 [struct with no fields](/docs/structs/#structs-with-no-fields), an
 address type, which [Addresses and memory](/docs/addresses/) describes, a
 slice type `@[]T`, which [Slices](/docs/addresses/#slices) describes,
-`string`, which [Values and types](/docs/values/#strings) describes, or
-an `Option`, which [Optional values](/docs/options/) describes. A
+`string`, which [Values and types](/docs/values/#strings) describes, an
+`Option`, which [Optional values](/docs/options/) describes, or a
+`Result`, which [Result](/docs/options/#result) describes. A
 parameter of a linear type with `xfer` takes the value, and one without
 `xfer` lends it, as [Linear values](#linear-values) gives. A parameter of
 a `#[bits]` struct type takes only a value of that type, so a call that
@@ -47,8 +51,9 @@ the address, gives it to [`bitcast`](/docs/addresses/#bitcast) as a
 `u64`, or gives it to a position that takes only an `@var`, such as a
 field `@var T` or an `@var T` result, and `@T` where it only reads
 through it. A naked function, and a function with an `asm` block that
-does not return, take each address and slice parameter as `@var`, and a
-`string` parameter of one of them is an error, because their lines can
+does not return, take each address and slice parameter as `@var`, also
+in an `Option` or a `Result`, and a `string` parameter of one of them,
+also in an `Option` or a `Result`, is an error, because their lines can
 store through the register of a parameter. An `@var` argument converts
 to an `@T` parameter, but a read-only address, such as the address of a
 constant table or of a byte of a string, is not an argument of an `@var`
@@ -57,7 +62,8 @@ gives. The compiler checks each access in one function, and it infers no
 store through a parameter.
 
 No call starts the entry, so no string literal gives its parameters, and
-a `string` parameter of the entry is not implemented now.
+a `string` parameter of the entry, also in an `Option` or a `Result`, is
+not implemented now.
 
 A parameter `_` takes its argument and gives it no name, so the body
 cannot read it:
@@ -86,8 +92,8 @@ main.wyst:1:16: error: a second parameter `a`
 A result is a value type, an enum, a `#[bits]` struct, a
 [struct value](/docs/structs/#struct-values), a struct with no fields,
 an address type, a [slice](/docs/addresses/#slices) type,
-[`string`](/docs/values/#strings), `Option<T>`, or `never`. A result takes at most 8 registers, so a struct result has
-at most 8 fields. A result of a `#[bits]` struct type, also in an
+[`string`](/docs/values/#strings), `Option<T>`, `Result<T, E>`, or `never`. A result takes at most 8 registers, so a struct result takes
+at most 8. A result of a `#[bits]` struct type, also in an
 `Option`, takes only a value of that type, as a parameter does. A function with a result must not reach the end of its
 body.
 Each path ends with `return`, with a call to a `never` function such as
@@ -122,10 +128,11 @@ fn mark(table: @var [4]u64, ticket: u64) {
 ```
 
 A function that calls itself, also through other functions, gives its
-result no highest value. [Index proofs](/docs/index-proofs/#results)
-gives the rules.
+result only the highest value of its type.
+[Index proofs](/docs/index-proofs/#results) gives the rules.
 
-[Optional values](/docs/options/) describes `Option<T>`.
+[Optional values](/docs/options/) describes `Option<T>`, and
+[Result](/docs/options/#result) describes `Result<T, E>`.
 
 ## Results must be used
 
@@ -188,9 +195,9 @@ fn skip(x: u8) {
 }
 ```
 
-An `Option` result is must-use, so `_ = value` cannot drop it: `else`,
-`?`, or `match` takes it, as [Optional values](/docs/options/#must-use)
-shows.
+An `Option` result and a `Result` result are must-use, so `_ = value`
+cannot drop them: `else`, `?`, or `match` takes them, as
+[Optional values](/docs/options/#must-use) shows.
 
 ## never
 

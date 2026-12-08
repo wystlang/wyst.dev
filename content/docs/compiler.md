@@ -77,9 +77,10 @@ target, such as `kernel.boot`.
   symbol of the layout can reach, through calls and `@`.
 - Each module variable goes in `.data`, with its natural alignment, in
   module and declaration order.
-- The output depends only on the source files and the layout file. Two
-  builds of the same input give byte-identical files. The file has no
-  time, path, or build number in it.
+- The output depends only on the source files, the files of the
+  [`#[file]`](/docs/constants-and-variables/#files-of-data) constants,
+  and the layout file. Two builds of the same input give byte-identical
+  files. The file has no time, path, or build number in it.
 
 ## Errors
 

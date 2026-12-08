@@ -263,8 +263,11 @@ as a C string has. The escapes are `\n`, `\r`, `\t`, `\0`, `\\`, `\"`, and
 `\x` with two hexadecimal digits.
 
 A string literal has the type `string`, and so does a parameter, a local
-`const`, a result, and an `if` or `match` value. A `string` value is one
-register: the address of its length, which its bytes follow, as
+`const`, a result, an `if` or `match` value, a
+[module constant](/docs/constants-and-variables/#module-constants), and an
+element or a field of a
+[constant table](/docs/constants-and-variables/#constant-tables). A
+`string` value is one register: the address of its length, which its bytes follow, as
 [Code generation](/docs/code-generation/) gives. It is an argument or the
 head of a `for` loop. A `for` loop on a `string` visits each byte as a
 `u8`:
@@ -290,10 +293,10 @@ fn check() -> u8 {
 }
 ```
 
-`len(s)` gives the length of the `string` local or parameter `s`, a `u64`,
-and `@s[i]` gives the address of its byte `i`, a `@u8`. The compiler must
-prove that `i` is less than `len(s)`, as for an index of a slice, which
-[Index proofs](/docs/index-proofs/#strings) describes:
+`len(s)` gives the length of the `string` `s`, a `u64`, and `@s[i]`
+gives the address of its byte `i`, a `@u8`. The compiler must prove that
+`i` is less than `len(s)`, as for an index of a slice, which [Index
+proofs](/docs/index-proofs/#strings) describes:
 
 ```wyst
 fn first(text: string) -> u8 {
@@ -305,11 +308,11 @@ fn first(text: string) -> u8 {
 ```
 
 `@s[x ..< y]`, `@s[..< y]`, and `@s[x ..]` give a slice `@[]u8` of the
-bytes of the `string` local or parameter `s`, from byte `x` up to, but
-not including, byte `y`. `@s[x ..]` ends at `len(s)`. The compiler must
-prove that `x` is at most `y` and that `y` is at most `len(s)`, as for a
-slice of a slice. Thus text is a slice of bytes, and a function that
-takes a `@[]u8` takes the bytes of a string:
+bytes of the `string` `s`, from byte `x` up to, but not including, byte
+`y`. `@s[x ..]` ends at `len(s)`. The compiler must prove that `x` is at
+most `y` and that `y` is at most `len(s)`, as for a slice of a slice.
+Thus text is a slice of bytes, and a function that takes a `@[]u8` takes
+the bytes of a string:
 
 ```wyst
 fn total(bytes: @[]u8) -> u64 {
@@ -330,8 +333,29 @@ fn tail(text: string) -> u64 {
 }
 ```
 
-`len`, `@s[i]`, and `@s[x ..]` also take a string literal. Its bytes are
-an array of as many bytes, so `len("text")` is the constant 4, also in a
+A `string` that is not a local, a parameter, a constant, or a literal,
+such as the `string` of a call, goes to a new local first, so the call
+runs one time. The compiler has no bound and no lowest value of the
+length of the `string` of a call, so `len(f())` and `@f()[0 ..]` are
+correct, and `@f()[0]` and `@f()[1 ..]` need a local and a test of its
+length first:
+
+```wyst
+fn name(dark: bool) -> string {
+  return if dark { "night" } else { "day" }
+}
+
+fn name_length(dark: bool) -> u64 {
+  return len(name(dark))
+}
+
+fn name_bytes(dark: bool) -> @[]u8 {
+  return @name(dark)[0 ..]
+}
+```
+
+`len`, `@s[i]`, and `@s[x ..]` also take a string literal and a `string`
+constant, which is its literal. Its bytes are an array of as many bytes, so `len("text")` is the constant 4, also in a
 module constant and in `static_assert`, and the compiler proves an index
 and a slice of a literal as for an array. Equal literals share one copy
 in `.rodata`:
@@ -405,19 +429,21 @@ fn address(text: string) -> u64 {
 ```
 
 ```text
-main.wyst:2:10: error: a `string` is read-only data, so `bitcast` gives no integer and no address of it; `@s[x ..]` gives the bytes of a `string` local, parameter, or literal `s` as a `@[]u8`
+main.wyst:2:10: error: a `string` is read-only data, so `bitcast` gives no integer and no address of it; `@s[x ..]` gives the bytes of a `string` local, parameter, constant, or literal `s` as a `@[]u8`
 ```
 
 `bitcast` of a slice of a string to a `u64` is also an error, as for each
 read-only address, as
 [Read-only addresses](/docs/addresses/#read-only-addresses) gives.
 
-A local `var`, a module variable, a module constant, a field, and an
-`Option` cannot be a `string` now. `@s[i]` and `@s[x ..]` take a `string`
-local, parameter, or literal, so a byte or a slice of the `string` of a
-call, such as `@f()[1 ..]`, is not implemented now: `const s = f()` comes
-first. `string` takes no type arguments, and memory at an address is not
-a `string` now, so `string<u8>` and `@string` are errors too:
+An `Option<string>` holds a `string` or no value, as
+[Options of structs and slices](/docs/options/#options-of-structs-and-slices)
+shows, and a local `var` can hold it. A local `var` that holds a `string`
+that is not in an `Option` is not implemented now. Only a constant table
+holds a `string` in memory, so a module variable, a field of a struct that
+is not the type of a constant table, and an address of memory that holds
+a `string`, such as `@string`, are errors, also of an `Option<string>`.
+`string` takes no type arguments, so `string<u8>` is an error too:
 
 ```wyst fails
 fn greet() {

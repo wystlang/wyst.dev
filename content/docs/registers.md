@@ -125,8 +125,32 @@ fn wake(cpu: u64) {
 
 `name[i].R` is register `R` of device `i`. The compiler must prove that `i`
 is less than N, as for any index. See [Index proofs](/docs/index-proofs/).
-A call in the index, such as `redistributors[cpu() & 3]`, is not
-implemented now. Put the result of the call in a local first.
+The index can have a call, as in `redistributors[cpu() & 3]`. The code
+computes the index one time, in the order of the source, so the call
+runs one time, also for the load and the store of `modify`:
+
+```wyst
+#[register_map]
+struct Redistributor {
+  WAKER: readwrite u32 at 0x0014 { ProcessorSleep: bool at 1, ChildrenAsleep: bool at 2 }
+}
+
+#[mmio(0x080a_0000, 0x2_0000)]
+const redistributors: [4]Redistributor
+
+#[sysreg]
+const MPIDR_EL1: readonly u64 {
+  Aff0: u8 at 0..=7
+}
+
+fn cpu() -> u64 {
+  return widen(MPIDR_EL1.read().Aff0)
+}
+
+fn wake_this_cpu() {
+  redistributors[cpu() & 3].WAKER.modify(ProcessorSleep = false)
+}
+```
 
 ## Sharing a register map
 
@@ -215,11 +239,11 @@ fn hello(n: u64) {
 ```
 
 `p.R.read()`, `p.R.write(F = v, ...)`, and `p.R.modify(F = v, ...)` are
-the accesses of register `R` at the address `p`, a local or a parameter,
-and `p.R[i]` is register `i` of bank `R`. They follow the rules of
-[Reading and writing](#reading-and-writing): the access kinds, the
-fields, and one load or store for each access, which the compiler keeps
-as for a device.
+the accesses of register `R` at the address `p`, a local, a parameter,
+or a call, and `p.R[i]` is register `i` of bank `R`. They follow the
+rules of [Reading and writing](#reading-and-writing): the access kinds,
+the fields, and one load or store for each access, which the compiler
+keeps as for a device.
 
 `bitcast` of a `u64` gives the address of a device that the code finds
 only at run time. The operational registers of an xHCI controller are at
@@ -269,8 +293,7 @@ pub fn at(address: u64) -> @Timer {
 import drivers.timer
 
 fn count(address: u64) -> u32 {
-  const clock = timer.at(address)
-  return clock.COUNT.read().VALUE
+  return timer.at(address).COUNT.read().VALUE
 }
 ```
 
@@ -332,10 +355,9 @@ fn put(uart: @var Pl011) {
 main.wyst:6:14: error: the address of a register map has no `var`, because each register gives its access kind
 ```
 
-`modify` computes the address two times, as it computes an index two
-times, so a call in the place of `p`, such as `f().R.read()`, is not
-implemented now. Put the address in a local first: `const p = f()`. A
-module constant, a module variable, a local `var`, and an `Option` of the
+A call in the place of `p`, as in `timer.at(address).COUNT.read()` above,
+runs one time: `modify` loads and stores at one address. A module
+constant, a module variable, a local `var`, and an `Option` of the
 address are not implemented now, and so is the address of a register map
 that is not `pub` as the result of a `pub` function.
 
@@ -364,14 +386,14 @@ fn start() {
 }
 ```
 
-`dev.R[i]` is register `i` of bank `R`, at the offset of the bank plus `i`
-times the register size: here 0x5_4008, 0x5_400c, and 0x5_4010. The
-compiler must prove that `i` is less than N, as for an array of devices,
-and a call in the index is not implemented now. N is a constant that the
-compiler computes, and it is not 0. The bank takes N times the register
-size, so no other register can start in it, and each bank fits in the
-stride of an array of devices. A device of an array takes its own index
-first, as in `pmgrs[die].START[cluster]`.
+`dev.R[i]` is register `i` of bank `R`, at the offset of the bank plus
+`i` times the register size: here 0x5_4008, 0x5_400c, and 0x5_4010. The
+compiler must prove that `i` is less than N, and the index can have a
+call, as for an array of devices. N is a constant that the compiler
+computes, and it is not 0. The bank takes N times the register size, so
+no other register can start in it, and each bank fits in the stride of
+an array of devices. A device of an array takes its own index first, as
+in `pmgrs[die].START[cluster]`.
 
 A bank needs the index, and a register that is not a bank takes none:
 

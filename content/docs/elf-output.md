@@ -61,4 +61,5 @@ Mac Studio, takes the raw image.
 
 The output depends only on the input. The writer uses no maps, no clock,
 and no paths, and its string tables keep insertion order. Thus two builds
-of the same source files and layout file give byte-identical files.
+of the same source files, files of `#[file]` constants, and layout file
+give byte-identical files.

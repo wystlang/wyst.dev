@@ -63,10 +63,10 @@ fn init() {
 
 | Registers | Use |
 | --- | --- |
-| `x0` to `x7` | Parameters. A [slice](/docs/addresses/#slices) parameter takes two registers, as its argument does: its address, and then its length. A [struct value](/docs/structs/#struct-values) takes one register for each field, in the order of the declaration. A [struct with no fields](/docs/structs/#structs-with-no-fields) takes no register, so the next parameter takes its register. |
+| `x0` to `x7` | Parameters. A [slice](/docs/addresses/#slices) parameter takes two registers, as its argument does: its address, and then its length. A [struct value](/docs/structs/#struct-values) takes one register for each field, in the order of the declaration, and a field that is a struct takes the registers of its own fields there. A [struct with no fields](/docs/structs/#structs-with-no-fields) takes no register, so the next parameter takes its register. |
 | `x0` | A value result or an address result. |
-| `x0` to `x7` | A struct result: `xk` is field k, in the order of the declaration. |
-| `x0`, `x1` | An `Option` result: `x0` is 0 for `.None` and not 0 for `.Some`, 1 for `.Some(v)`, and `x1` is the value of `.Some`. The result of an enum with values: `x0` is the tag, and `x1` is the value of the variant. A slice result: `x0` is the address, and `x1` is the length. |
+| `x0` to `x7` | A struct result: `xk` is register k of the value, in the order of a struct parameter. |
+| `x0` to `x7` | An `Option` result: `x0` is 0 for `.None` and not 0 for `.Some`, 1 for `.Some(v)`, and the value of `.Some` is in `x1`, or from `x1` for a struct or a slice. A `Result` result: `x0` is 0 for `.Err` and 1 for `.Ok`, and the value of `.Ok` is from `x1`, and that of `.Err` in `x1`, so `?` on a call returns `x0` and `x1` of the call with no move. `return .None` sets only `x0`. The result of an enum with values: `x0` is the tag, and `x1` is the value of the variant. A slice result: `x0` is the address, and `x1` is the length. |
 | `x9` to `x17` | Expression values: `x9` at depth 0, `x10` at depth 1, and so on. An expression deeper than `x17` is an error. Also the homes that hold no value at a call. |
 | `x18` | Not used. |
 | `x19` to `x28` | Homes of locals, loop values, and values that wait while a call runs. A callee saves them, so a home there keeps its value at a call. |
@@ -515,6 +515,7 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | A field read | One `ubfx`. A field at bit 0 that fills its value adds no code: a field of 64 bits, `VALUE: u32 at 0..=31` in a `u32` register, or a field of N bits of a value that has no set bit above N. |
 | A field write | One `lsl` or `orr` for each field value that is not a constant. The fixed fields and the constant values make one constant. One `orr` adds it when it fits in the instruction. If it does not fit, the code of the constant and one `orr` add it. A write of only constants is one constant. |
 | `load`, `store` | One `ldrb`, `ldrh`, `ldr`, `strb`, `strh`, or `str`, which takes a part of its address, as [Addresses of loads and stores](#addresses-of-loads-and-stores) gives. A big-endian field adds one `rev16` or `rev`, except in a store of a constant, which the compiler reverses itself. At an [address constant](/docs/addresses/#address-constants), the compiler adds the offset to the constant. An index of an element whose size is not a power of two adds `mov` and `mul`. |
+| `store` at an array of `load` of an array or of `[]` | One `mov` of the size of the array, then, for each bit of the size modulo 8, a `sub` and one access of 1, 2, or 4 bytes, and then a loop of a `sub`, one access of 8 bytes, and a `cbnz`, for each word. The copy goes from the last byte to the first: `ldr` and `str` of each part with the offset in a register, or `str` of `xzr` for `[]`. No call. An array of elements with an alignment of less than 8 bytes, such as `[8]u8` or an array of a struct of two `u32`, can be at an address that is not a multiple of 8, so then its accesses are not aligned, which Normal memory permits, as for a field of a [`#[packed]` struct](/docs/structs/#packed-structs). Device memory takes an alignment fault for such an access, and with the MMU off, each data access is to Device memory. |
 | `widen`, `bitcast` | No code. |
 | `truncate` | One `ubfx`. No code when the value has no set bit above the new width: `truncate` of `x >> 32` to a `u32` is only the `lsr`. No code for the value of a store, which writes only the low bytes of its register. |
 | `x * 1`, `1 * x`, `x / 1` | No code. The value is `x`, in its register. |
@@ -528,16 +529,16 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | `~x` | One `mvn`, and one `ubfx` for a type below 64 bits. |
 | `a == b` as a value | `cmp` and `cset`. |
 | An `if` or `for` condition | One branch: `tbz` or `tbnz` for a one-bit field, `cmp` and `b.cond` for a comparison, and `cbz` or `cbnz` for another value. `x == 0` and `x != 0` are `cbz` or `cbnz` on `x`, and `tbz` or `tbnz` when `x` is `y & c` with one bit in the constant `c`. `!` adds no instruction. |
-| An `if` or `match` value | The code of the statement, and each block puts its value in one register: the home of the local, x0 for `return`, or a scratch register. A value in two registers, an `Option`, an enum with values, or a slice, is in x0 and x1, as a result is. A `match` value without `_` has a `brk #0` for a value that no variant has. |
+| An `if` or `match` value | The code of the statement, and each block puts its value in one register: the home of the local, x0 for `return`, or a scratch register. A value in two or more registers, an `Option`, a `Result`, an enum with values, or a slice, is in x0 and the registers after it, as a result is. A `match` value without `_` has a `brk #0` for a value that no variant has. |
 | A loop with a condition | The test is after the body, so each pass has one branch. |
 | `break`, `continue` | One `b`. `if c { break }` and `if c { continue }` are one branch on `c`, as a condition is. A `continue` at the end of a loop body adds no code. |
 | A range loop | Its variable and its end are in homes. The test is `cmp` and `b.lo`. A constant end that fits in the `cmp`, such as `0 ..< 512`, has no home. |
 | A string loop | Its cursor and its end are in homes. One `ldr` reads the length before the loop, and each pass reads its byte with one `ldrb`. The test is `cmp` and `b.lo`. |
-| A slice loop | A range loop over an index with no name, from 0 to the length. The address, the index, and the end are in homes. Each pass starts with the load of the element: one load at the address and the index, which the load shifts for an element of 2, 4, or 8 bytes. |
+| A loop over elements | A range loop over an index with no name, from 0 to the length of the slice or the count of the array. The address, the index, and the end of a slice are in homes, and the count of an array is a constant end, as for a range loop. Each pass starts with the load of the element: one load at the address and the index, which the load shifts for an element of 2, 4, or 8 bytes. An address of an array that the code computes only from constants and `const` locals has no home: each pass computes it, as for `load(@a[i])`. |
 | `const x = f() else { trap() }` | The call, then `cbnz x0`. `else { break }` and `else { continue }` are one `cbz x0` to the target of the jump. |
 | `trap()` | `brk #0`. |
 | A string, a function address, or a section symbol | `adrp` and `add`. A `string` value is the address of the `u64` length of the string, which its bytes follow, so it is one register. `len(s)` is one `ldr` from the value of `s`, and `@s[i]` adds `i + 8` to it. A slice of a string takes two registers: `@s[x ..< y]` is the value of `s` plus `x + 8`, and `y - x`. `.rodata` keeps one copy of equal string literals. `len` of a literal is a constant, with no `ldr`, and `@"text"[x ..]` is the address of the literal plus 8, then plus `x`, and the constant 4 less `x`. |
-| A module variable | `adrp` and one load or store. |
+| A module variable | `adrp` and one load or store. A variable of an `Option` other than an `Option` of an address is two words, the tag and the value: a read loads the tag where the code tests it and the value where the code reads it, `.Some(v)` stores the value and then 1 in the tag, and `.None` stores 0 in each. |
 | `v += x`, `v -= x` | `adrp` and one load, `add` or `sub` (and a `ubfx` for a type below 64 bits, when the result can have a set bit above the type), then `adrp` and one store. |
 
 A constant operand goes in the instruction when it fits, such as a value
@@ -622,8 +623,8 @@ instructions of its own:
 - Another offset, such as that of a `u16` field of a `#[packed]` struct
   at an odd offset, keeps its `add`, and the offset is 0.
 
-Each `load` and `store` is one load or store of its size, in the order of
-the source, so the compiler joins no stores.
+Each `load` and `store` of a value is one load or store of its size, in
+the order of the source, so the compiler joins no stores.
 
 ```wyst
 struct Record {

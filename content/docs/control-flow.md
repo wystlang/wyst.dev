@@ -100,7 +100,34 @@ fn size(x: u8) -> u8 {
 }
 ```
 
-[Optional values](/docs/options/#match) gives the rules.
+[Optional values](/docs/options/#match) gives the rules. A `match` on a
+`Result` has the patterns `.Ok(v)`, `.Err(e)`, and `_` in the same way.
+`.Err(e)` gives the value of `Err`, an enum without values, to the new
+local `e`, and `.Err(_)` gives it to no local:
+
+```wyst
+pub enum Fault: u8 {
+  Short = 1
+}
+
+fn parse(x: u8) -> Result<u8, Fault> {
+  if x < 4 {
+    return .Err(.Short)
+  }
+  return .Ok(x - 4)
+}
+
+fn rest(x: u8) -> u8 {
+  match parse(x) {
+    .Ok(v) { return v }
+    .Err(_) { return 0 }
+  }
+}
+```
+
+[Result](/docs/options/#result) gives the rules. An arm of a `match` on an
+`Option` or a `Result` can have two patterns, as in `.Some(_), .None`,
+and then no pattern of the arm gives a local.
 
 On an enum, the patterns are its variants. A value of an enum can have a
 tag that no variant has, so `_` also takes each such value, as
@@ -143,8 +170,8 @@ fn lit_row(control: Control) -> u64 {
 }
 ```
 
-In an arm, a parameter or a `const` local `value` is at most the highest
-pattern of the arm, so it can index an array, as
+In an arm, a parameter or a local `value` is at most the highest pattern
+of the arm, so it can index an array, as
 [Index proofs](/docs/index-proofs/#match) shows:
 
 ```wyst
@@ -256,9 +283,10 @@ its blocks, so the value can be an index, as
 [Index proofs](/docs/index-proofs/#conditions) shows.
 
 The value can also be an `Option`, as
-[Optional values](/docs/options/#option-values) shows, or an enum with
-values. Such a value takes two registers, as the result of a call does,
-and a variant takes its type from the position:
+[Optional values](/docs/options/#option-values) shows, a
+[`Result`](/docs/options/#result), or an enum with values. Such a value
+takes two or more registers, as the result of a call does, and a variant
+takes its type from the position:
 
 ```wyst
 enum Shape: u8 {
@@ -378,12 +406,10 @@ fn add_through(first: u64, last: u64) -> u64 {
 `for byte in text {}` runs its body one time for each byte of `text`, a
 `string` value, as [Values and types](/docs/values/#strings) shows.
 
-`for x in s {}` runs its body one time for each element of the
-[slice](/docs/addresses/#slices) `s`, in order. Each pass loads its
-element in `x`, which has the type of the element. The loop computes `s`
-one time, before the first pass. A `for` over the elements of an array is
-not implemented now, but `for x in @a[0 ..] {}` gives the elements of the
-array at `a`:
+`for x in s {}` runs its body one time for each element of `s`, a
+[slice](/docs/addresses/#slices) or the address of an array, in order.
+Each pass loads its element in `x`, which has the type of the element.
+The loop computes `s` one time, before the first pass:
 
 ```wyst
 fn sum(values: @[]u32) -> u64 {
@@ -399,7 +425,7 @@ fn sum(values: @[]u32) -> u64 {
 fn sum_table(table: @[4]u32) -> u64 {
   var total: u64 = 0
 
-  for value in @table[0 ..] {
+  for value in table {
     total += widen(value)
   }
 
@@ -408,17 +434,18 @@ fn sum_table(table: @[4]u32) -> u64 {
 ```
 
 The element is a `bool`, an integer, an enum without values, or a
-`#[bits]` struct, which one load gives. A `for` over a slice of another
-type, such as a plain struct or an enum with values, is not implemented
-now. `for i in 0 ..< len(s)` and `@s[i]` give the address of each
-element.
+`#[bits]` struct, which one load gives. A `for` over a slice or an array
+of another type, such as a plain struct or an enum with values, is not
+implemented now. `for i in 0 ..< len(s)` and `@s[i]` give the address of
+each element. An array of no elements gives no pass, so its loop needs no
+proof of an index.
 
 ## break and continue
 
 `break` leaves the innermost loop, and the statement after that loop runs
 next. `continue` ends the pass of the innermost loop: a loop with a
-condition tests it again, and a range loop, a string loop, or a slice loop
-goes to its next value.
+condition tests it again, and a range loop, a string loop, or a loop over
+elements goes to its next value.
 
 ```wyst
 fn add_odd(limit: u64) -> u64 {
@@ -441,17 +468,20 @@ statement after `break` or `continue` is an error.
 
 ## return
 
-`return` ends the function. In a function with a value or `Option` result,
-`return` takes a value of that type, also an `Option` local or parameter. In a function without a result,
-`return` has no value. A function that returns `never` cannot use
-`return`. A statement after `return` is an error.
+`return` ends the function. In a function with a value, `Option`, or
+`Result` result, `return` takes a value of that type, also an `Option` or
+`Result` local or parameter. In a function without a result, `return`
+has no value. A function that returns `never` cannot use `return`. A
+statement after `return` is an error.
 
 `return value else { ... }` returns the value of `.Some` of an `Option`,
 and runs the `else` block for `.None`, as
 [Optional values](/docs/options/#unwrap-with-else) shows.
 
 When `value` is `.None`, `value?` also returns `.None`, as
-[Optional values](/docs/options/#the-operator) shows.
+[Optional values](/docs/options/#the-operator) shows, and when `value`
+is the `Result` `.Err(e)`, `value?` returns `.Err(e)`, as
+[Result](/docs/options/#result) shows.
 
 A return of `.None` first runs each
 [`undo`](/docs/options/#undo) block in scope, from the last to the first.
@@ -492,12 +522,9 @@ or `?`.
 The grammar also has these forms. The compiler does not implement them
 now:
 
-- `match` on a value that is not an integer, an enum, or an `Option`, and
-  a pattern in `.V(p)` other than a new local or `_`;
+- `match` on a value that is not an integer, an enum, an `Option`, or a
+  `Result`, and a pattern in `.V(p)` other than a new local or `_`;
 - labels (`name:`) and `goto`;
-- `for x in a` over the elements of an array, which
-  `for x in @a[0 ..]` gives;
-- `for x in s` over a slice of a type other than an integer, an enum
-  without values, or a `#[bits]` struct;
-- a `match` value of a slice, also in a block of an `if` value, and an
-  `if` or `match` value of a plain struct with fields.
+- `for x in s` over a slice or an array of a type other than an integer,
+  an enum without values, or a `#[bits]` struct;
+- a `match` value of a slice, also in a block of an `if` value.

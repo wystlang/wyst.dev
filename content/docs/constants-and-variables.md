@@ -54,17 +54,49 @@ fn tick() {
 }
 ```
 
+A constant can also be a [`string`](/docs/values/#strings). Its value is
+a string literal, a `string` constant, or the bytes of a file, as
+[Files of data](#files-of-data) gives, and each use of its name is a use
+of the literal, so `len(name)` is a constant, and the compiler proves
+`@name[i]` as for the literal:
+
+```wyst
+const longest: string = "transfer-encoding"
+const name_limit: u64 = len(longest)
+
+fn first() -> u8 {
+  return load(@longest[0])
+}
+```
+
+A constant can also be an `Option`: `.None`, or `.Some(v)` with a
+constant `v` of a value type, an enum without values, a `#[bits]` struct,
+or a `string`, as
+[Option constants and variables](/docs/options/#option-constants-and-variables)
+gives:
+
+```wyst
+const port: Option<u16> = .Some(443)
+
+fn port_or(other: u16) -> u16 {
+  return port else { return other }
+}
+```
+
 ## Constant tables
 
 A module constant of an array type `[N]T` or of a plain struct type is a
 constant table: read-only data, such as a table of colors. Its value is
-an array literal of N elements, or a struct literal. An element or a
-field of an array type takes an array literal, and one of a plain struct
-type takes a struct literal. Each other value is a constant of its type.
+an array literal of N elements, or `[]`, which gives 0 in each element,
+or a struct literal, and a table of `[N]u8` can also hold the bytes of a
+file, as [Files of data](#files-of-data) gives. An element or a field of an array
+type takes an array literal, and one of a plain struct type takes a
+struct literal. Each other value is a constant of its type.
 A field that the literal does not name is 0, and so is each byte of
 padding. A `#[bits]` value that the compiler computes gives each fixed
 field its fixed value, so the literal names each field in which 0 gives
-a fixed field another value, as in `flags = {}`:
+a fixed field another value, as in `flags = {}`, and in each element of
+`[]`:
 
 ```wyst
 struct Palette {
@@ -118,10 +150,130 @@ main.wyst:1:23: error: expected 4 elements, found 3
 ```
 
 An array literal has no type of its own, so it is only the value of a
-constant table, where the table needs its type, and of an array field in
-a [literal of `store`](/docs/structs/#struct-literals). A table is in the
+constant table, where the table needs its type, of `store` at an array,
+as [load and store](/docs/addresses/#load-and-store) gives, and of an
+array field in a [literal of `store`](/docs/structs/#struct-literals). A table is in the
 section `.rodata`, after the string literals, and it has at most 65536
 bytes now.
+
+An element or a field of a table can be a `string`. Its value is a string
+literal or a `string` constant, the table holds the address of the
+string, and `load` of the element or of the field gives the `string`:
+
+```wyst
+struct Field {
+  name: string
+  code: u8
+}
+
+const scales: [3]string = ["one", "three halves", "two"]
+const field_count: u64 = 2
+const fields: [field_count]Field = [{ name = "content-length", code = 1 }, { name = "location", code = 2 }]
+
+fn scale_name(index: u64) -> string {
+  if index >= 3 {
+    return "none"
+  }
+  return load(@scales[index])
+}
+
+fn name_length(i: u64) -> u64 {
+  if i >= field_count {
+    return 0
+  }
+
+  const name = load(@fields[i].name)
+  return len(name)
+}
+```
+
+Only a constant table holds a `string` in memory, so each `string` that
+a `load` gives is one that the compiler wrote. Thus a struct that holds a
+`string` is only the type of a constant table, no address type has a
+target that holds a `string`, and a module variable cannot hold one. 0
+is the address of no string, so the literal names each field that holds
+a `string`, and `[]` of an array that holds a `string` is an error:
+
+```wyst fails
+struct Field {
+  name: string
+  code: u8
+}
+
+const fields: [2]Field = [{ name = "content-length", code = 1 }, { code = 2 }]
+```
+
+```text
+main.wyst:6:66: error: the literal does not name field `name`, which holds a `string`, so it would be 0, which is the address of no string
+```
+
+## Files of data
+
+`#[file("path")]` before a `string` constant or a constant table of type
+`[N]u8` gives the bytes of a file as the value, so the constant has no
+value of its own. The path is a string literal of UTF-8 text, relative
+to the directory of the file of the module, so an absolute path is an
+error. Each name of the path must be equal to the name of the directory
+or file, also in case, as for an [import](/docs/compiler/#module-paths).
+The canonical path of the file, which follows each link, must be below
+the root, the directory of the file that `wync build` takes. A table
+needs a file of N bytes. The file is an input of the build, so the same
+sources, files, and layout give the same image. Thus large data, such as
+the masks of a font, is a file and not the escapes of a string literal.
+
+The file `data/greeting.txt` holds one line:
+
+```text data/greeting.txt
+Hello from a file
+```
+
+```wyst
+#[file("data/greeting.txt")]
+const greeting: string
+
+#[file("data/greeting.txt")]
+const greeting_bytes: [18]u8
+
+static_assert(len(greeting) == 18)
+
+fn last() -> u8 {
+  return load(@greeting_bytes[17])
+}
+```
+
+A file of another length is an error:
+
+```wyst fails
+#[file("data/greeting.txt")]
+const greeting_bytes: [16]u8
+```
+
+```text
+main.wyst:2:23: error: the file of `greeting_bytes` has 18 bytes, not 16
+```
+
+A name of the path in another case is an error, also on a file system
+that ignores case, such as the default file system of macOS:
+
+```wyst fails
+#[file("data/Greeting.txt")]
+const greeting: string
+```
+
+```text
+main.wyst:1:8: error: no file `data/Greeting.txt`
+```
+
+An absolute path is an error:
+
+```wyst fails
+#[file("/data/greeting.txt")]
+const greeting: string
+```
+
+```text
+main.wyst:1:8: error: `file` takes one relative path as a string literal, such as `#[file("masks.bin")]`
+```
 
 ## Shared constants
 
@@ -282,8 +434,8 @@ pub fn first() -> u64 {
 }
 ```
 
-An initial value other than `.None`, and a module variable of another
-`Option`, are not implemented now:
+An initial value of a variable of an `Option` of an address other than
+`.None` is not implemented now:
 
 ```wyst fails
 struct Queue {
@@ -299,6 +451,27 @@ var waiting: Option<@Queue> = .Some(bitcast(unset))
 main.wyst:7:31: error: a first value of a variable of Option<@Queue> other than `.None` is not implemented now
 ```
 
+A module variable can also hold another `Option` that memory holds, such
+as `Option<u64>`. Its initial value is `.None` or `.Some` of a constant,
+and it has the layout of the `Option` in memory, as
+[Option constants and variables](/docs/options/#option-constants-and-variables)
+gives:
+
+```wyst
+var pending: Option<u64> = .None
+
+pub fn post(event: u64) {
+  pending = .Some(event)
+}
+
+pub fn take() -> Option<u64> {
+  const event = pending
+  pending = .None
+
+  return event
+}
+```
+
 Each module variable is in the ELF file with its initial value, in the
 section `.data`. The program does not need to clear memory before it
 starts.
@@ -311,8 +484,10 @@ can change while its name is in scope. As a module variable, a local `var`
 has the type `bool`, `u8` to `u64`, or `i8` to `i64`, and it can also
 have a [`#[bits]` struct](/docs/enums-and-bit-structs/#values) type, an
 [enum](/docs/enums-and-bit-structs/#enum-values) type, also with values,
-or an `Option` of an address. The type is optional when the value has a
-type:
+an address type, an [`Option`](/docs/options/#option-variables) type, a
+[slice](/docs/addresses/#slices) type, or a
+[struct value](/docs/structs/#struct-values) type. The type is optional
+when the value has a type:
 
 ```wyst
 fn sum(limit: u64) -> u64 {
@@ -389,20 +564,28 @@ fn length(first: Option<@Record>) -> u64 {
 }
 ```
 
-A local `var` of another type, such as an address that is not in an
-`Option`, or an `Option` of an integer, is not implemented now:
+A local `var` of another `Option` keeps a value that a loop finds, as
+[Option variables](/docs/options/#option-variables) gives, and a local
+`var` of an address goes from one record to the next, as
+[Lists](/docs/addresses/#lists) gives. `var name = value else { ... }`
+and `var name = value?` give the value of `.Some` or of `.Ok` to a new
+local `var`, as `const` does.
+
+A local `var` of another type, such as a `string` that is not in an
+`Option`, or a `Result`, is not implemented now:
 
 ```wyst fails
-fn first(table: @[4]u64) {
-  var cursor = table
+fn greet() {
+  var text = "hello\n"
 }
 ```
 
 ```text
-main.wyst:2:16: error: a local `var` that holds @[4]u64 is not implemented now
+main.wyst:2:14: error: a local `var` that holds string is not implemented now
 ```
 
-The checker keeps no proof of the highest value of a local `var`, as
+A condition or an arm of a `match` gives a local `var` a bound until an
+assignment can change it, as
 [Index proofs](/docs/index-proofs/#local-variables) gives.
 
 A parameter cannot change, because a `mut` parameter is not implemented

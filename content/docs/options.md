@@ -1,19 +1,23 @@
 ---
 title: Optional values
-summary: Option results, parameters, locals, fields, and values, match, else blocks, and the ? operator.
+summary: Option results, parameters, locals, constants, variables, fields, and values, match, else blocks, the ? operator, and Result values.
 ---
 
 ## Option
 
 `Option<T>` is a value of type `T`, or no value. `T` is a value type, an
-enum without values, a `#[bits]` struct, or an address type. Its variants are
-`.Some(value)` and `.None`. An `Option` is the type of a function result,
-of a parameter, and of a local `const`, and memory holds an `Option` of an
-integer, of an enum without values, or of an address, as
-[Option fields](#option-fields) shows. A local `var` can hold an `Option`
-of an address, so a loop goes along a list, as
-[Lists](/docs/addresses/#lists) shows. The output `Option<u64>` of an
-`asm` block is also an `Option`, as
+enum without values, a `#[bits]` struct, an address type, a slice type, a
+`string`, or a [struct value](/docs/structs/#struct-values) of at most 7
+registers, as
+[Options of structs and slices](#options-of-structs-and-slices) shows. Its
+variants are `.Some(value)` and `.None`. An `Option` is the type of a
+function result, of a parameter, of a local `const`, of a local `var`, as
+[Option variables](#option-variables) shows, and of a module constant.
+Memory and a module variable hold an `Option` of a `bool`, of an integer,
+of an enum without values, of a `#[bits]` struct, or of an address, as
+[Option fields](#option-fields) and
+[Option constants and variables](#option-constants-and-variables) show.
+The output `Option<u64>` of an `asm` block is also an `Option`, as
 [Assembly](/docs/assembly/#option-outputs) shows.
 
 ```wyst
@@ -34,18 +38,20 @@ an `Option` local or parameter of that type, a `load` of that type, or an
 `if` or `match` value of that type, as [Option values](#option-values)
 shows.
 
-An `Option` takes two registers: the tag, 0 for `None` and not 0 for
-`Some`, and the value of `Some`. `.Some(v)` gives the tag 1, and a `load`
-gives the tag that memory holds. Thus an `Option` parameter takes two of
-the 8 parameter registers. `else`, `?`, and `match` take its value, and
-`==` and `!=` compare two of them, as [Compare options](#compare-options)
-shows. No other operator takes an `Option`.
+An `Option` takes the register of the tag, 0 for `None` and not 0 for
+`Some`, and then the registers of the value of `Some`. `.Some(v)` gives
+the tag 1, and a `load` gives the tag that memory holds. Thus an
+`Option<u64>` parameter takes two of the 8 parameter registers. `else`,
+`?`, and `match` take its value, and `==` and `!=` compare two of them, as
+[Compare options](#compare-options) shows. No other operator takes an
+`Option`.
 
 ## Unwrap with else
 
 A call statement cannot drop an `Option`. `else` takes the value of
 `.Some` of a call, of an `asm` block, of an `Option` local or parameter,
-of a `load` of an `Option` in memory, or of an `if` or `match` value:
+of a `load` of an `Option` in memory, of a module constant or a module
+variable of an `Option`, or of an `if` or `match` value:
 
 ```wyst
 const slots: u64 = 8
@@ -134,10 +140,36 @@ fn twice(x: u8) -> u8 {
 }
 ```
 
-An arm has one pattern. A `match` statement can omit an arm, and then no
-arm runs for that variant. A `match` value has an arm for each variant,
-or `_`. `match` also takes a call directly, as `match pick(x + 1)` does,
-a `load`, and an `if` or `match` value.
+An arm can have two patterns, with `,` between them, as in
+`.Some(_), .None`. Such an arm runs for each variant, so no pattern of it
+gives a local:
+
+```wyst
+var seen: u64 = 0
+
+fn count(found: Option<u8>) {
+  match found {
+    .Some(_), .None { seen += 1 }
+  }
+}
+```
+
+```wyst fails
+fn count(found: Option<u8>) -> u8 {
+  match found {
+    .Some(v), .None { return 1 }
+  }
+}
+```
+
+```text
+main.wyst:3:11: error: an arm with two or more patterns in a `match` on an `Option` gives no local, so `v` must be `_`
+```
+
+A `match` statement can omit an arm, and then no arm runs for that
+variant. A `match` value has an arm for each variant, or `_`. `match`
+also takes a call directly, as `match pick(x + 1)` does, a `load`, a
+module constant or a module variable, and an `if` or `match` value.
 
 ## Compare options
 
@@ -273,8 +305,8 @@ main.wyst:6:9: error: local `result` is an `Option` that a path to the end of it
 ## The ? operator
 
 `value?` is `value else { return .None }`, so it is valid only in a
-function with an `Option` result. `const x = value?` keeps the value, and
-the statement `value?` drops it:
+function with an `Option` result. `const x = value?` and
+`var x = value?` keep the value, and the statement `value?` drops it:
 
 ```wyst
 const slots: u64 = 8
@@ -296,7 +328,8 @@ fn distance(table: @[slots]u64, a: u64, b: u64) -> Option<u64> {
 }
 ```
 
-`?` is only the whole value of a statement, of `const`, or of `_ =` now.
+`?` is only the whole value of a statement, of `const`, of `var`, or of
+`_ =` now.
 `?` gives the value of `.Some`, not an `Option`, so `else` or a second `?`
 cannot follow it. Thus `return value?` is an error: `?` needs an `Option`
 result, and the value of `.Some` is not an `Option`. A `?` in a block of
@@ -573,11 +606,187 @@ fn pick(k: u64) -> Option<u64> {
 main.wyst:12:9: error: expected Option<u64>, found Option<u8>
 ```
 
+## Options of structs and slices
+
+An `Option` of a struct value or of a slice gives more than one value
+from one call, such as a number and the place after it, or `.None` when
+no value is there, so no value of the struct stands for "none". The value takes the register of the tag
+and then each register of the struct value, or the address and the
+length of the slice. The name of `.Some(v)`, and the local of `else`
+and of `?`, stands for those registers, as a struct or a slice local does,
+so `v.next` reads a field and `len(v)` gives the length:
+
+```wyst
+pub struct Part {
+  value: u64
+  next: u64
+}
+
+fn digits(text: @[]u8, at: u64) -> Option<Part> {
+  var value: u64 = 0
+
+  var next = at
+  for next < len(text) {
+    const byte = load(@text[next])
+    if byte < '0' || byte > '9' {
+      break
+    }
+
+    value = value * 10 + widen(byte - '0')
+    next += 1
+  }
+
+  if next == at {
+    return .None
+  }
+
+  return .Some({ value = value, next = next })
+}
+
+fn after(text: @[]u8, at: u64) -> Option<@[]u8> {
+  if at > len(text) {
+    return .None
+  }
+  return .Some(@text[at ..])
+}
+
+fn minutes(text: @[]u8) -> Option<u64> {
+  const hours = digits(text, 0)?
+  const rest = after(text, hours.next + 1)?
+  const minutes = digits(rest, 0) else { return .None }
+  return .Some(hours.value * 60 + minutes.value)
+}
+```
+
+A value takes at most 8 registers, so a struct in an `Option` takes at
+most 7:
+
+```wyst fails
+struct Eight {
+  a: u8
+  b: u8
+  c: u8
+  d: u8
+  e: u8
+  f: u8
+  g: u8
+  h: u8
+}
+
+fn first() -> Option<Eight> {
+  return .None
+}
+```
+
+```text
+main.wyst:12:22: error: an `Option` of struct `Eight`, whose value takes 8 registers, takes 9, but a value takes at most 8
+```
+
+An `Option<string>` takes the register of the tag and the register of the
+[`string`](/docs/values/#strings):
+
+```wyst
+fn reason(code: u16) -> Option<string> {
+  return match code {
+    404 { .Some("Not Found") }
+    503 { .Some("Service Unavailable") }
+    _ { .None }
+  }
+}
+
+fn reason_length(code: u16) -> u64 {
+  const text = reason(code) else { return 0 }
+  return len(text)
+}
+```
+
+## Option variables
+
+A local `var` can hold an `Option` of each type that `Option` takes. It
+has a local for the tag and one for each register of the value of
+`.Some`, also of a struct or of a slice. An assignment gives a value to
+each of them, so `best = .Some(value)` keeps a value that a loop found:
+
+```wyst
+const slots: u64 = 8
+
+fn largest(table: @[slots]u64) -> Option<u64> {
+  var best: Option<u64> = .None
+
+  for i in 0 ..< slots {
+    const value = load(@table[i])
+
+    match best {
+      .Some(b) {
+        if value > b {
+          best = .Some(value)
+        }
+      }
+      .None { best = .Some(value) }
+    }
+  }
+
+  return best
+}
+```
+
+The name of `.Some(b)` in a `match` on a `var`, and the local of
+`const b = best else { ... }`, get a copy of the value, because the arm
+or the scope of the local can change the `var`, as `best = .Some(value)`
+does in the arm of `.Some(b)`. A local `var` of an `Option` of an address
+goes along a list, as [Lists](/docs/addresses/#lists) shows.
+
+`var x = value else { ... }` gives the value of `.Some` to a new local
+`var`, as `const x = value else { ... }` gives it to a local `const`, and
+`var x = value?` does the same with `?`:
+
+```wyst
+fn pick(x: u8) -> Option<u8> {
+  if x > 4 {
+    return .Some(x)
+  }
+  return .None
+}
+
+fn halvings(x: u8) -> u8 {
+  var count: u8 = 0
+
+  var n = pick(x) else { return 0 }
+  for n > 1 {
+    n = n / 2
+    count += 1
+  }
+
+  return count
+}
+```
+
+The `else` block cannot use the name, because the `Option` gave it no
+value:
+
+```wyst fails
+fn pick(x: u8) -> Option<u8> {
+  return .None
+}
+
+fn next(x: u8) -> u8 {
+  var n = pick(x) else { return n }
+  n += 1
+
+  return n
+}
+```
+
+```text
+main.wyst:6:33: error: unknown name `n`
+```
+
 ## Option fields
 
-Memory holds an `Option<T>` with `T` an integer or an enum without
-values: a field of a [plain struct](/docs/structs/), an element of an
-array, and the target of an address. Its layout is that of an
+Memory holds an `Option<T>` with `T` a `bool`, an integer, an enum
+without values, or a `#[bits]` struct: a field of a
+[plain struct](/docs/structs/), an element of an array, and the target
+of an address. Its layout is that of an
 [enum with values](/docs/enums-and-bit-structs/#enums-with-values) of
 `u8`: the tag, a `u8`, and then the value of `.Some`, each in a word of
 the width of `T`. Thus an `Option<u64>` has 16 bytes, and an
@@ -627,11 +836,11 @@ keeps no old byte. A [struct literal](/docs/structs/#struct-literals) can
 name an `Option` field, as in
 `store(own, { count = 1, hover = .Some(3) })`.
 
-`load` reads the tag and then the value, and computes the address for
-each read, so an address with a call or a register read is not
-implemented now:
+`load` reads the tag and then the value at one address. An address with
+a call or a register read, as in `load(@column(slot).back)`, goes to a
+new local first, so the call runs one time, before the two reads:
 
-```wyst fails
+```wyst
 struct Column {
   back: Option<u64>
 }
@@ -645,30 +854,250 @@ fn back_of(slot: u64) -> Option<u64> {
 }
 ```
 
-```text
-main.wyst:10:15: error: `load` of an `Option` at an address with a call is not implemented now
+A `bool` value is one byte, 0 or 1, so an `Option<bool>` has 2 bytes, and
+a `load` of it gives `true` for each value byte that is not 0, as a
+`bool` field does. The value of a `#[bits]` struct is its backing
+integer, so an `Option` of a struct of `u16` has 4 bytes:
+
+```wyst
+#[bits]
+struct Size: u16 {
+  WIDTH:  u8 at 0..=7
+  HEIGHT: u8 at 8..=15
+}
+
+struct Page {
+  secure: Option<bool>
+  size: Option<Size>
+}
+
+static_assert(size_of(Page) == 6 && field_offset(Page, size) == 2)
+
+fn mark(page: @var Page, secure: bool) {
+  store(@page.secure, .Some(secure))
+  store(@page.size, .Some({ WIDTH = 80, HEIGHT = 24 }))
+}
+
+fn secure(page: @Page) -> bool {
+  return load(@page.secure) else { return false }
+}
+
+fn width(page: @Page) -> u8 {
+  const size = load(@page.size) else { return 0 }
+  return size.WIDTH
+}
 ```
 
-Put the address in a local first, as in `const record = column(slot)` and
-then `load(@record.back)`.
+Only a constant table holds a `string`, and a constant table gives an
+`Option` no value, so memory holds no `Option<string>`:
+
+```wyst fails
+struct Entry {
+  name: Option<string>
+}
+```
+
+```text
+main.wyst:2:9: error: memory holds no `Option<string>`, because only a constant table holds a `string`, and a constant table gives an `Option` no value
+```
+
+An `Option` of a plain struct in memory is not implemented now.
 
 An `Option` of an address in memory is one word, the address of `.Some`
 or 0 for `.None`, as
 [Addresses in memory](/docs/addresses/#addresses-in-memory) shows. Its
-`load` is one load, so its address can have a call, and a module variable
-can also hold it, with the first value `.None`. `Option<@var T>` holds a
-writable address, and `.Some` of an `@var T` converts to `Option<@T>`.
-Through a read-only address, a `load` of `Option<@var T>` gives
+`load` is one load, and a module variable can also hold it, with the
+first value `.None`. `Option<@var T>` holds a writable address, and
+`.Some` of an `@var T` converts to `Option<@T>`. Through a read-only
+address, a `load` of `Option<@var T>` gives
 `Option<@T>`, as
 [Read-only addresses](/docs/addresses/#read-only-addresses) gives.
 
+## Option constants and variables
+
+A module constant of an `Option` is `.None` or `.Some(v)`, where `v` is a
+constant of a value type, an enum without values, a `#[bits]` struct, or
+a `string`. Each use gives the tag and the value, as a literal does. A
+module constant or variable of an `Option` with no type, such as
+`const copy = port` with an `Option` constant `port`, is not implemented
+now. Give it the type, as in `const copy: Option<u16> = port`.
+
+A module variable can hold each `Option` that memory holds. A variable of
+an `Option` other than an `Option` of an address has the layout of the
+`Option` in memory: the word of the tag, and then the word of the value.
+Its first value is `.None` or `.Some` of a constant. A read loads the
+tag, and the value where the code reads it, as a `load` does. An
+assignment writes 1 and the value for `.Some`, and 0 in each word for
+`.None`, as a `store` does:
+
+```wyst
+const slots: u64 = 8
+const port: Option<u16> = .Some(443)
+const banner: Option<string> = .Some("ready\n")
+
+var pending: Option<u64> = .None
+
+fn port_or(other: u16) -> u16 {
+  return port else { return other }
+}
+
+fn banner_length() -> u64 {
+  match banner {
+    .Some(text) { return len(text) }
+    .None { return 0 }
+  }
+}
+
+fn note(slot: u64) {
+  if slot < slots {
+    pending = .Some(slot)
+  }
+}
+
+fn finish(table: @var [slots]u64) {
+  const slot = pending else { return }
+  store(@table[slot], 0)
+  pending = .None
+}
+```
+
+The value of `.Some` keeps the proof of each value that the module
+writes, as each
+[module variable](/docs/index-proofs/#parameters-and-variables) does.
+Thus `pending = .Some(slot)` after the test `slot < slots` gives an index
+of the table in `finish`. A write that the checker cannot prove is an
+error:
+
+```wyst fails
+const table: [4]u64 = [1, 2, 3, 4]
+
+var pending: Option<u64> = .Some(0)
+
+fn mark(late: bool) {
+  if late {
+    pending = .Some(5)
+  }
+}
+
+fn read() -> u64 {
+  const at = pending else { return 0 }
+  return load(@table[at])
+}
+```
+
+```text
+main.wyst:7:15: error: the checker cannot prove that this value is less than 4
+```
+
+A module variable of an `Option` of an address is one word, and its first
+value is `.None`, as
+[Addresses in memory](/docs/addresses/#addresses-in-memory) gives.
+
+A slice is never a constant, so a module constant of an `Option` of a
+slice is an error. A module constant of an `Option` of an address is not
+implemented now:
+
+```wyst fails
+struct Record {
+  value: u64
+}
+
+const no_record: Option<@Record> = .None
+```
+
+```text
+main.wyst:5:18: error: a module constant of an `Option` of an address is not implemented now
+```
+
+A module constant of an `Option` of a plain struct is not implemented
+now, as an `Option` of a struct in memory is not.
+
+## Result
+
+`Result<T, E>` is a value of type `T`, or the cause of a failure. `T` is
+a type that `Option<T>` takes, and `E` is an enum without values. Its
+variants are `.Ok(value)` and `.Err(e)`. A `Result` is the type of a
+function result, of a parameter, and of a local `const`. It takes the
+registers of an `Option<T>`: the tag, 0 for `Err` and 1 for `Ok`, and then
+the value of the variant, so `e` of `.Err(e)` is in the register after
+the tag. `else`, `?`, and `match` take a `Result` as they take an
+`Option`, and a `Result` is must-use in the same way. `?` returns the
+`.Err(e)` of its value, so it needs a function whose result is a
+`Result` with the same error type:
+
+```wyst
+pub enum Fault: u8 {
+  Short = 1
+  Version = 2
+}
+
+fn length(header: @[]u8) -> Result<u64, Fault> {
+  if len(header) < 4 {
+    return .Err(.Short)
+  }
+
+  if load(@header[0]) != 1 {
+    return .Err(.Version)
+  }
+
+  return .Ok(len(header))
+}
+
+fn empty(header: @[]u8) -> Result<bool, Fault> {
+  const count = length(header)?
+  return .Ok(count == 4)
+}
+
+var versions: u64 = 0
+
+fn take(header: @[]u8) -> u64 {
+  match length(header) {
+    .Ok(count) { return count }
+    .Err(fault) {
+      if fault == .Version {
+        versions += 1
+      }
+      return 0
+    }
+  }
+}
+```
+
+`?` on a `Result` in a function with an `Option` result, or with a
+`Result` of another error type, is an error. `else` and `match` give
+another value for `.Err`:
+
+```wyst fails
+pub enum Fault: u8 {
+  Short = 1
+}
+
+fn length(header: @[]u8) -> Result<u64, Fault> {
+  if len(header) < 4 {
+    return .Err(.Short)
+  }
+  return .Ok(len(header))
+}
+
+fn count(header: @[]u8) -> Option<u64> {
+  const n = length(header)?
+  return .Some(n)
+}
+```
+
+```text
+main.wyst:13:13: error: function `count` returns Option<u64>, so `?` cannot return the `.Err` of Result<u64, Fault>
+```
+
 ## Not implemented now
 
-`Result<T, E>`, with `.Ok` and `.Error`, is not implemented now. The `?`
-of a `Result` returns its error from a function with a `Result` result of
-the same error type. An `Option` as a module constant, a local `var` and
-a module variable of an `Option` other than an `Option` of an address, an
-`Option` in memory of another type, such as `Option<bool>`, a value of an
-`Option` in a constant table, other than `.None` of an `Option` of an
-address, and an `Option` parameter of a naked function are not
-implemented now.
+A `Result` in memory, a local `var` and a module variable or constant of
+a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a
+`Result` of an `Option`, of a `Result`, or of a linear type, a `Result`
+parameter of a naked function, and `undo` in a function with a `Result`
+result are not implemented now. An `Option` of a plain struct in memory,
+in a module variable, and as a module constant, a module constant of an
+`Option` of an address, a module constant or variable of an `Option`
+with no type, a value of an `Option` in a constant table, other than
+`.None` of an `Option` of an address, and an `Option` parameter of a
+naked function are not implemented now.

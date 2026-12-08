@@ -16,11 +16,12 @@ This page lists both sides.
   structs, and system registers.
 - The value types `bool`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`,
   and `i64`, and `never`.
-- `string` parameters, local constants, results, and `if` and `match`
-  values, and `len(s)`, `@s[i]`, and the slices `@s[x ..< y]`,
-  `@s[..< y]`, and `@s[x ..]` of a `string` local, parameter, or literal,
-  with a proof of the index and of the slice, which are read-only, and one
-  copy of equal string literals in `.rodata`.
+- `string` parameters, local constants, results, `if` and `match` values,
+  module constants, and elements and fields of constant tables, and
+  `len(s)`, `@s[i]`, and the slices `@s[x ..< y]`, `@s[..< y]`, and
+  `@s[x ..]` of a `string` local, parameter, constant, or literal, with a
+  proof of the index and of the slice, which are read-only, and one copy
+  of equal string literals in `.rodata`.
 - Character literals, such as `'q'`, which are integer literals with the
   value of one byte.
 - Module constants, `static_assert`, module variables, local constants,
@@ -30,40 +31,58 @@ This page lists both sides.
   `<<`, `>>`, unary `-`, `~`, `!`, `&&`, `||`, and the six comparisons.
   `==` and `!=` also compare two values of an enum, also with values, two
   addresses of one target type, and two `Option` values.
-- Functions with up to 8 parameters in 8 registers, value, struct, and
-  `Option` results, `never`, and `#[inline]`. A struct value takes one
-  register for each field, and a struct with no fields takes no
-  register. A call result is an operand, an argument, or the value of an
+- Functions with up to 8 parameters in 8 registers, value, struct,
+  `Option`, and `Result` results, `never`, and `#[inline]`. A struct
+  value takes one register for each field, but a field that is a plain
+  struct takes the registers of its own fields. A struct with no fields
+  takes no register. A call result is an operand, an argument, or the value of an
   assignment.
 - `if` with `else` and `else if`, `match` on an integer, an enum, or an
   enum with values, with `.V(v)` patterns, `if`
-  and `match` as values, also of an `Option` and of an enum with values,
+  and `match` as values, also of an `Option`, of a `Result`, of an
+  enum with values, and of a struct value,
   `for` in five forms, with `..<` and `..=`
-  ranges and over a slice, `break`, `continue`, and `return`.
-- `Option` results, parameters, and local constants of a value type, an
-  enum, a `#[bits]` struct, or an address, local `var`s of an `Option` of
-  an address, `Option` fields and other memory of an integer or an enum
-  without values, with `load` and `store`, `else` unwrap, also as
-  `return value else { ... }`, `?`, `undo` blocks, which run before each
-  return of `.None`, `match` with `.Some(v)` and `.None`, `==` and `!=`,
-  and the check that each path reads an `Option`.
+  ranges and over a slice or an array, `break`, `continue`, and `return`.
+- `Option` results, parameters, local constants, and local `var`s of a
+  value type, an enum, a `#[bits]` struct, an address, a slice, a
+  `string`, or a struct value of at most 7 registers, module constants of
+  an `Option` of a value type, an enum without values, a `#[bits]`
+  struct, or a `string`, `Option` fields, other memory, and module
+  variables of a `bool`, an integer, an enum without values, a `#[bits]`
+  struct, or an address, with `load` and `store`, `else` unwrap, also as
+  `return value else { ... }` and `var x = value else { ... }`, `?`, also
+  as `var x = value?`, `undo` blocks, which run before each return of
+  `.None`, `match` with `.Some(v)` and `.None`, also in one arm, `==` and
+  `!=`, and the check that each path reads an `Option`.
+- `Result<T, E>` results, parameters, and local constants, where `T` is a
+  type that `Option` takes and `E` is an enum without values, with
+  `.Ok(v)` and `.Err(e)`, `else` unwrap, `?`, which returns `.Err(e)` from
+  a function with a `Result` result of the same error type, `match` with
+  `.Ok(v)` and `.Err(e)`, and the check that each path reads a `Result`.
 - Linear `#[bits]` structs and linear structs with no fields, which only
   the declaring module makes with a literal and consumes, `xfer`
   parameters, which take a linear value, parameters that lend it, and
   `undo` blocks that give it away.
 - Plain structs, struct values and structs with no fields as the type of
-  parameters, local constants, and results, struct literals, field reads,
-  `load` of a struct value, `size_of`, `field_offset`, address types,
-  address constants, also `pub`, address and slice results of `pub`
-  functions, places, `load`, `store`, `store` of a struct literal with
-  nested literals and array literals, `bitcast`, `widen`, and `truncate`.
+  parameters, local constants, and results, local `var`s of struct
+  values, struct values in an `Option`, in a `Result`, and in a field of
+  a struct value, struct literals, field reads, `load` of a struct value,
+  `size_of`, `field_offset`, address types, address constants, also `pub`,
+  local `var`s of an address, address and slice results of `pub`
+  functions, places, `load`, `store`,
+  `store` of a struct literal with nested literals, struct values, and
+  array literals, and of a struct value,
+  `store` at an array of `load` of another array, which copies it, and of
+  an array literal, also `[]`, which writes 0 in each element, `bitcast`,
+  `widen`, and `truncate`.
 - Read-only and writable addresses: `@T` and `@var T`, also of arrays and
   slices, in fields, and in an `Option`, the conversion of `@var` to `@`,
   read-only through each address that a read-only address reaches, and
   the checks that `store`, an `asm` line that stores, and `bitcast` to a
   `u64` take only an `@var`, and that a naked function, and a function
   with an `asm` block that does not return, take each address and slice
-  parameter as `@var` and refuse a `string` parameter.
+  parameter as `@var` and refuse a `string` parameter, each also in an
+  `Option` or a `Result`.
 - `bitcast` of a `u64` to an address, with the checks that a function makes
   only the address of a type of its module, that a function of `.el0`
   makes only the address of a register map of its module, and that the
@@ -72,19 +91,27 @@ This page lists both sides.
   `u64`, also as an `asm` input or an operand, and views: `bitcast` of an
   address or a slice as an address or a slice of another type that holds
   no address, with the access of its operand and the proof that the view
-  is in the memory.
+  is in the memory, and a view `@[]F` of the address of an array, with
+  the length that the array gives.
 - Addresses in memory: fields of plain structs and module variables of
   type `@T`, `@var T`, or an `Option` of one, where `T` is an integer or a
   plain struct, also the struct of the field, so the records of one struct
   make a list, with `load`, `store`, and assignments, `match`, `else`,
   `?`, `==`, and `!=` on an `Option` of an address.
-- Constant tables of an array or a plain struct type, with array and
-  struct literals, `@c` of a table, and the check that no `store` writes
-  through the address of a table, also in a function that takes it.
-- Slices `@[]T` as the type of parameters, local constants, results, and
-  `if` values, `@a[x ..< y]`, `@a[..< y]`, and `@a[x ..]` of an array
-  address or a slice, `len`, `@s[i]`, `for x in s`, and the check that no
-  `store` writes through a slice of a table.
+- Constant tables of an array or a plain struct type, with array literals,
+  also `[]`, and struct literals, `@c` of a table, and the check that no
+  `store` writes through the address of a table, also in a function that
+  takes it.
+- `#[file("path")]` before a `string` module constant or a constant table
+  of type `[N]u8`, which gives the bytes of a file below the root as its
+  value.
+- Slices `@[]T` as the type of parameters, local constants and variables,
+  results, `if` values, and the value of `Some` and of `Ok`, `@a[x ..< y]`,
+  `@a[..< y]`, and `@a[x ..]` of an array address or a slice, `len`,
+  `@s[i]`, `for x in s`, and the check that no `store` writes through a
+  slice of a table. A slice of a constant length `N`, such as
+  `@a[x ..< x + N]`, is the address of an array `@[N]T` where the
+  position takes one.
 - `#[big_endian]` fields of plain structs and `#[big_endian]` registers.
 - `#[below(n)]` fields of plain structs: a load traps on a value that is
   not below `n`, and a store needs a proof of its value.
@@ -92,10 +119,12 @@ This page lists both sides.
   for each `load` and `store` of a field.
 - `bool` fields of plain structs and other memory of a `bool`: one byte,
   in which each value other than 0 is `true`.
-- Index proofs from constants, masks and other operators, field widths,
-  loads of fields with a limit, range loops, conditions, `match` arms,
-  `if` and `match` values, calls, and writes, and the proofs of slices
-  from bounds against a local and lowest values.
+- Index proofs from constants, masks and other operators, differences in
+  order, the highest values of types, field widths, loads of fields with
+  a limit, range loops, conditions, also of `for cond {}` and on a local
+  `var` until an assignment, `match` arms, `if` and `match` values, calls,
+  and writes, the proofs of slices from bounds against a local and
+  lowest values, and the lowest values of the lengths of slice results.
 - Enums as the type of bit fields, constants, parameters, locals, local
   `var`s, results, and fields of plain structs, `pub` enums, enums with
   values as the type of parameters, locals, local `var`s, results, and
@@ -110,6 +139,15 @@ This page lists both sides.
   at such an address,
   system registers, offsets and bit positions that the compiler computes,
   locals that keep a register snapshot, and `modify` of a register.
+- Values that the code reads more than one time, computed one time, in
+  the order of the source, also with a call or a register read: the
+  address of a `load` of an `Option`, of an enum with values, or of a
+  struct, as in `load(@column(slot).back)`, `len(f())`, `@f()[i]`, and a
+  slice of the slice or the `string` of a call, `@a[1 ..][0]`, `bitcast`
+  of such a slice, the field of the struct of a call, as in `f().x`, the
+  register accesses at the address of a call, as in `f().R.read()`, and a
+  call in the index of a device or of a bank, also a register read in an
+  index of `modify`.
 - Checked `asm` blocks, with inputs, address inputs whose memory
   operands name a path of fields, with the proof that each access is in
   the place that it names, the proof of the alignment of exclusive,
@@ -139,57 +177,57 @@ kernel needs it:
 | Form | Now |
 | --- | --- |
 | Labels and `goto` | Refused. |
-| `match` on a value that is not a `uN`, an enum, or an `Option`, such as an `i32`, and a pattern in `.V(p)` other than a new local or `_`, such as `.Row(0)` | Refused. A `match` on a `uN`, an enum, also with values, or an `Option` works. Compare the value with `==`, as in `x == .Row(0)`, or give the value of `.V(v)` to a local, and compare it. |
+| `match` on a value that is not a `uN`, an enum, an `Option`, or a `Result`, such as an `i32`, and a pattern in `.V(p)` other than a new local or `_`, such as `.Row(0)` | Refused. A `match` on a `uN`, an enum, also with values, an `Option`, or a `Result` works. Compare the value with `==`, as in `x == .Row(0)`, or give the value of `.V(v)` to a local, and compare it. |
 | A range loop on signed values, such as `i32` values | Use a `for cond {}` loop on a local `var`. |
 | A variant with a value as the left operand of `==` or `!=`, such as `.Some(v) == x` | Write `x == .Some(v)`. A variant without a value, such as `.None`, can be either operand. |
 | A left operand without a type of its own, such as `widen(end(xfer v))`, that gives a linear value away or consumes it, as `_ = v` does, or that has a `?`, a `return`, or a `break` or `continue` that leaves it, in a comparison, in the value of a `const` without a type, or as the start of a range | Give its value to a local with a type first, as in `const n: u32 = widen(end(xfer v))`. |
-| A `match` value of a slice, also in a block of an `if` value, and an `if` or `match` value of a plain struct with fields | `return` the value in each block of a `match` statement. |
-| `for x in` an array | Use `for x in @a[0 ..]`. |
-| `for x in` a slice of a type other than a `bool`, an integer, an enum without values, or a `#[bits]` struct, such as a plain struct | Use `for i in 0 ..< len(s)` and `@s[i]`. |
-| A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, and an `Option` of an address, such as an address that is not in an `Option`, or a slice | Use a `const`, or put the address in an `Option`. |
-| `var x = f() else { trap() }` | Use `const y = f() else { trap() }`, then `var x = y`. |
-| A call in the index of a device, such as `redistributors[cpu() & 3]` | Put the result in a local. |
+| A `match` value of a slice, also in a block of an `if` value | `return` the value in each block of a `match` statement. |
+| `for x in` a slice or an array of a type other than a `bool`, an integer, an enum without values, or a `#[bits]` struct, such as a plain struct | Use `for i in 0 ..< len(s)` and `@s[i]`. |
+| A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value, such as a `string` that is not in an `Option`, or a `Result` | Use a `const`, put the `string` in an `Option`, or unwrap the `Result` with `else`, `?`, or `match`. |
+| A bound of a difference against a local, such as `len(s) - 1` against `len(s)` for `@s[len(s) - 1]` | Put the difference in a `const` local, and test it: `if at >= len(s) { return }`. |
 | `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
 | `undo` in a block of an `if` or `match` value | Declare the name in a block of an `if` or `match` statement, and `return` there. |
-| `Option` as the type of a module constant, a local `var` and a module variable of an `Option` other than an `Option` of an address, and an `Option` parameter of a naked function | Use a local `const` or a field of a plain struct, or unwrap the `Option` with `else`, `?`, or `match`. |
-| An `Option` in memory of a type other than an integer, an enum without values, or an address that memory holds, such as `Option<bool>`, and a value of an `Option` in a constant table, other than `.None` of an `Option` of an address | Refused. |
+| A module constant of an `Option` of a plain struct or of an address, and an `Option` parameter of a naked function | Use a local `const`, or unwrap the `Option` with `else`, `?`, or `match`. |
+| A module constant or variable of an `Option` with no type, such as `const copy = port` with an `Option` constant `port` | Give it the type, as in `const copy: Option<u16> = port`. |
+| A value of an `Option` in a constant table, other than `.None` of an `Option` of an address | Refused. |
 | `in xN` on a parameter or a local, such as `a: u64 in x0` | Use an `asm` input `name in xN = value`. |
 | Named arguments of a function, such as `g(a = 1)` | Give the arguments in order. |
-| `string` as the type of a local `var`, a module variable, a module constant, a field, or an `Option`, and a `string` parameter of the entry | Use a local `const`, a parameter of a function that a call starts, or a result. |
-| `len`, a byte, and a slice of a `string` that is not a local, a parameter, or a literal, such as `len(f())` and `@f()[1 ..]` | Put the string in a local first: `const s = f()`. |
-| `Result` and `align_of` | Refused. |
+| `string` as the type of a local `var` that is not in an `Option`, and a `string` parameter of the entry, also in an `Option` or a `Result` | Use a local `const`, an `Option<string>` local `var`, a parameter of a function that a call starts, or a result. |
+| A `string` in a module variable, in a struct that is not the type of a constant table, or at an address, such as `@string`, also in an `Option` | Refused. Only a constant table holds a `string` in memory. A record keeps the bytes of its text in an array, with their count. |
+| A value of a struct that holds a `string`, such as `load(@names[0])` | Load each field. |
+| A `Result` in memory, a local `var` and a module variable or constant of a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a `Result` of an `Option`, of a `Result`, or of a linear type, a `Result` parameter of a naked function, and `undo` in a function with a `Result` result | Keep the `Result` in a local `const`, and unwrap it with `else`, `?`, or `match`. |
+| `align_of` | Refused. |
 | Methods, generics, and interfaces | Refused. |
 | `mut`, a `linear` plain struct with fields, and a `linear` enum | Refused. |
 | An `Option` local or parameter of a linear type, and a `match` on such an `Option` | Unwrap the `Option` at the call with `else` or `?`. |
 | A local `var`, a module constant, and memory of a linear type | Keep the value in a local `const` or a parameter. |
+| The check of a linear value on a path that ends at a call of a `never` function other than `trap`, or at an `asm` block with the output `never` | No error: the path keeps the value. |
 | Devices and the vector table of another module, and `pub` on a device | A module uses only the `pub` functions, constants, plain structs, `#[bits]` structs, register maps, enums, and system registers, and `@m.f` of the `pub` functions of another module. |
-| A plain struct with fields as a module variable, a local `var`, or an `Option`, a value of a struct with a field of another type, such as an array, a struct value in a naked function, `@` of a struct local or parameter, and the read of a field of the struct of a call, such as `f().x` | Use a local `const`, as `const v = f()`, and read `v.x`, or use the address of the struct. |
+| A plain struct with fields as a module variable or an `Option` in memory, an `Option` of a struct whose value takes 8 registers, a value of a struct with a field of another type, such as an array, a struct value in a naked function, and `@` of a struct local or parameter | Use a local `const` or the address of the struct. |
 | A local `var` or an `Option` of a struct with no fields, and an argument of it that is a call or an `if` or `match` value | Use a local `const`. |
 | A value of a plain struct or of a `#[bits]` struct that is not `pub`, also of a struct with no fields and in an `Option`, as a parameter or a result of a `pub` function, and a `pub` constant or constant table of such a struct | Make the struct `pub`. |
-| A field of a `pub` struct whose type is a plain struct or a `#[bits]` struct that is not `pub`, or an array of one | Make the struct of the field `pub`. |
+| A field of a `pub` struct whose type is a plain struct or a `#[bits]` struct that is not `pub`, an array of one, or an `Option` of such a `#[bits]` struct | Make the struct of the field `pub`. |
 | A parameter of a struct with no fields or of a linear type in a naked function | Refused. |
-| A field of a plain struct of another type, such as a slice | A field is `bool`, `u8` to `u64`, `i8` to `i64`, an enum, an `Option` of an integer or an enum without values, a plain struct, a `#[bits]` struct, an address of an integer or of a plain struct, also in an `Option`, or an array of them. |
-| A struct value literal with a call or a register read that names the fields in another order than the declaration, `store` of a struct value other than a literal, and a literal of `store` of a struct of more than 4096 bytes | Name the fields in the order of the declaration, and store a literal. |
+| A parameter of fewer than 64 bits of the entry or of a naked function: a `u8`, `u16`, or `u32`, an enum, or a `#[bits]` struct, and a parameter of the entry of a plain struct with such a field, of an `Option` of such a type, or of an enum with such a value of a variant | Take a `u64`, and narrow it, such as with `truncate`, in a function that is not naked. |
+| A field of a plain struct of another type, such as a slice | A field is `bool`, `u8` to `u64`, `i8` to `i64`, an enum, a plain struct, a `#[bits]` struct, an address of an integer or of a plain struct, an `Option` of one of these other than an enum with values or a plain struct, or an array of them. |
+| A struct value literal with a call or a register read that names the fields in another order than the declaration, `store` of a value other than a literal at a struct with a field of another type, such as an array, and a literal of `store` of a struct or of an array of more than 4096 bytes, other than `[]` | Name the fields in the order of the declaration, and store a literal. |
 | A constant table of more than 65536 bytes | Refused. |
-| `load` of a struct with a field of another type, `load` of a struct at an address with a call or a register read, `load` of a struct with no fields, and `load` and `store` of an array | Load each field, or store each element. Put the address in a local first. `{}` is the value of a struct with no fields. |
+| `load` of a struct with a field of another type, and `load` of a struct with no fields | Load each field. `{}` is the value of a struct with no fields. |
 | An address in memory or in a module variable of a target other than an integer or a plain struct, such as `@bool` or `@[4]u64`, also in an `Option`, an address variable whose first value is not `bitcast` of a `u64` constant, a variable of an `Option` of an address whose first value is not `.None`, and a value of a struct with an address field | Hold the address of a plain struct with that field, or keep a `u64`, and make the address with `bitcast` at each use, in the module that declares the struct. |
 | An address, a slice, or an `Option` of an address as the result of a `pub` function, and a `pub` address constant, of a target other than an integer, a `pub` struct, or an array of one of these | Make the struct `pub`, or give the address from a function that is not `pub`. |
 | An address constant whose value is not `bitcast` of a `u64` constant, such as `@own.lines` or the view `bitcast(@own.lines)` | Refused. |
 | `@` of a local, or of a module variable or a module constant that is not an address or a constant table | Refused. |
-| `@T` for another `T`, such as `@@bool` or `@[2][2]u8` | `T` is `bool`, `u8` to `u64`, `i8` to `i64`, an enum, an `Option` of an integer or an enum without values, a plain struct, a `#[bits]` struct, an address of an integer or of a plain struct, also in an `Option`, or an array of them. |
+| `@T` for another `T`, such as `@@bool` or `@[2][2]u8` | `T` is `bool`, `u8` to `u64`, `i8` to `i64`, an enum, a plain struct, a `#[bits]` struct, an address of an integer or of a plain struct, an `Option` of one of these other than an enum with values or a plain struct, or an array of them. |
 | `bitcast` of a `u8`, `u16`, or `u32` to a type of another width, such as a `u64` or an address | Make a `u64` with `widen` first. |
-| Arrays as values: parameters, locals, and variables, and a literal such as `[1, 2]` other than the value of a constant table or of an array field in a literal of `store` | An array is only the target of an address, an array of devices, or a constant table. |
+| Arrays as values: parameters, locals, and variables, a literal such as `[1, 2]` other than the value of a constant table, of `store` at an array, or of an array field in a literal of `store`, and `load` of an array other than the value of `store` at an array | An array is only the target of an address, an array of devices, or a constant table. |
 | A start of a slice that is not a constant or a local, such as `@a[x + 1 ..]` | Put the start in a local. |
-| `bitcast` of a slice that is not a local or a parameter, such as `bitcast(@a[4 ..])` | Put the slice in a local first: `const s = @a[4 ..]`. |
-| A view `@[]F` of an address, such as `@[]u8` of a `@Note` | View the address as an array, such as `@[12]u8`, and take a slice of the array. |
+| A view `@[]F` of an address that is not the address of an array, such as `@[]u8` of a `@Note` | View the address as an array, such as `@[12]u8`, and take a view or a slice of the array. |
 | A view `@[]F` of a slice whose length needs more than one shift or one division, such as `@[]u16` of a slice of 3-byte structs, and a view of a slice, or as a slice, of a struct with no fields | Refused. |
-| `len` and an element of a slice that is not a local or a parameter, such as `len(f())` and `@f()[0]` | Put the slice in a local first: `const s = f()`. |
-| A slice parameter of a naked function, an `Option` of a slice, and a slice of arrays, such as `@[][4]u8` | Refused. |
+| A slice parameter of a naked function and a slice of arrays, such as `@[][4]u8` | Refused. |
 | A device as a parameter, such as `gic: Gic` | Take the address of the device, `gic: @Gic`, and give it `@gic`. |
-| A call in the place of the address of a register access, such as `f().R.read()`, the address of a register map as a module constant, a module variable, a local `var`, or an `Option`, and the address of a register map that is not `pub` as the result of a `pub` function | Put the address in a local `const` or a parameter, and make the register map `pub`. |
+| The address of a register map as a module constant, a module variable, a local `var`, or an `Option`, and the address of a register map that is not `pub` as the result of a `pub` function | Put the address in a local `const` or a parameter, and make the register map `pub`. |
 | A limit on a signed field, such as an `i64` field, and a big-endian field with a limit | Refused. A limit is on a field of `u8` to `u64`, or of an array of one. |
 | A `#[bits]` struct as a module variable | Use the backing type, such as `u64`. To read a field, give `bitcast` of the value to a local of the struct type. |
 | A variant with two or more values, a value of a variant of type `i8`, `i16`, or `i32`, a module variable of an enum type, and an enum with values as a module constant, a value in a constant table, or the value of `Some` | Refused. A parameter, a local, a result, and a field of a plain struct can have an enum type, also with values, and the value of `Some` an enum without values. |
-| `load` of an enum with values or of an `Option` at an address with a call or a register read, such as `load(@slot().shape)` | Put the address in a local first. |
 | An enum without a backing type, a variant without a tag, and a tag other than an integer literal | Give the backing type `uN` and an integer literal tag for each variant. |
 | A `scratch` output, operand types such as `a: u64 in x0 = v`, an output in a named register, and more than one output of an `asm` block | Refused. |
