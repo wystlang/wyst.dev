@@ -146,10 +146,10 @@ A plain struct lays out its fields as C does, unless it is
 - Each field starts at the next multiple of its alignment. The alignment
   of `uN` is its size, the alignment of an array is the alignment of its
   element, and the alignment of a struct is the largest alignment of its
-  fields. An `Option<T>` is the tag and the value, each in a word of the
-  width of `T`, so an `Option<u64>` has 16 bytes, with the alignment 8.
-  An `Option` of a struct value is the tag, in a word of the alignment of
-  the struct, and then the struct, as
+  fields. An `Option<T>` is the tag, in a word of the alignment of `T`,
+  and then the value, so an `Option<u64>` has 16 bytes, with the
+  alignment 8. An `Option` of a struct value is the tag, in a word of the
+  alignment of the struct, and then the struct, as
   [Options of struct values in memory](/docs/options/#options-of-struct-values-in-memory)
   gives. An address, also in an `Option`, has 8 bytes, with the alignment
   8.
