@@ -385,9 +385,9 @@ fn sum(note: @Note) -> u64 {
 ```
 
 `const`, `var`, `return`, and a statement that drops the value take the
-block. `else` after another `load` that gives no `Option`, such as of a
-field with no limit, is an error, because each value of that load is
-correct:
+block. `else` after another `load` that gives no `Option` is an error: of
+a field with no limit, whose values are all correct, or of a plain struct
+as a [value](#struct-values), whose fields with a limit trap:
 
 ```wyst fails
 struct Note {
@@ -401,7 +401,7 @@ fn read(note: @Note) -> u64 {
 ```
 
 ```text
-main.wyst:6:17: error: `else` after `load` takes an `Option` or a field with a limit, and this load of u64 has no limit
+main.wyst:6:17: error: `else` after `load` takes an `Option` or a field with a limit, and this load of u64 is not of a field with a limit
 ```
 
 The value of the field in a `store`, in a struct literal, and in a
