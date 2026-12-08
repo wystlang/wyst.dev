@@ -536,6 +536,32 @@ fn mark(table: @[4]u64) {
 main.wyst:7:16: error: the checker cannot prove that the index is less than 4
 ```
 
+The checker infers the lowest value of the length of a slice result in
+the same way: the smallest of the lowest values of the lengths of its
+`return` values. A `const` local of a call gets it as the lowest value of
+its length. Here the two lengths are at least 4 and 6, so `@first[3]` is
+correct, and `@first[4]` needs a test:
+
+```wyst
+fn head(bytes: @[]u8) -> @[]u8 {
+  if len(bytes) < 8 { trap() }
+
+  if load(@bytes[0]) == 0 {
+    return @bytes[4 ..]
+  }
+
+  return @bytes[..< 6]
+}
+
+fn third(bytes: @[]u8) -> u8 {
+  const first = head(bytes)
+  return load(@first[3])
+}
+```
+
+A function that calls itself, also through other functions, and
+`return v else { ... }` give the length the lowest value 0.
+
 ## Local variables
 
 A local `var` keeps the highest value of its type, so a `u8` `var` is an
@@ -814,6 +840,32 @@ fn part(bytes: @[]u8, from: u64, to: u64) -> @[]u8 {
   if to > len(bytes) || from > to { trap() }
   return @bytes[from ..< to]
 }
+```
+
+`x <= x + N` of a constant `N` holds when the highest value of `x` plus
+`N` fits in the type of the sum, so that the sum cannot wrap. The length
+of `@a[x ..< x + N]` is `N`, so `@part[3]` needs no test:
+
+```wyst
+fn word(table: @[16]u8, from: u64) -> u8 {
+  if from > 12 { return 0 }
+
+  const part = @table[from ..< from + 4]
+  return load(@part[3])
+}
+```
+
+Here `from + 4` of a `u8` wraps when `from` is above 251:
+
+```wyst fails
+fn word(table: @[300]u8, from: u8) -> u8 {
+  const part = @table[from ..< from + 4]
+  return load(@part[3])
+}
+```
+
+```text
+main.wyst:2:23: error: the checker cannot prove that the start of the slice is at most its end
 ```
 
 Two highest values do not put a start and an end in order:

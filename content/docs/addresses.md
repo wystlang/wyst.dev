@@ -849,6 +849,44 @@ length of `a`, and that `i` is less than `len(s)`.
 loads each element of `s`, as [Control flow](/docs/control-flow/#for)
 shows.
 
+The length of `@a[x ..< x + N]` of a local `x` and a constant `N` is `N`,
+and the length of `@a[x ..< y]` of two constants is `y - x`. A slice of
+such a constant length above 0 is the address of an array `@[N]T`, the
+address of element `x`, where the position takes the address of an
+array: a `const`, an argument, or a result of type `@[N]T`, the target of
+`store` and the address of its `load`, and the operand of `bitcast`. Thus
+one `store` copies a part of a constant length, as
+[load and store](#load-and-store) gives:
+
+```wyst
+struct Packet {
+  bytes: [64]u8
+}
+
+struct Key {
+  iv: [12]u8
+}
+
+fn take(key: @var Key, packet: @Packet, at: u64) {
+  if at > 52 { trap() }
+
+  store(@key.iv, load(@packet.bytes[at ..< at + 12]))
+}
+```
+
+A slice whose length is not a constant stays a slice:
+
+```wyst fails
+fn word(bytes: @[]u8, at: u64) -> @[4]u8 {
+  if at > len(bytes) { trap() }
+  return @bytes[at ..]
+}
+```
+
+```text
+main.wyst:3:10: error: expected @[4]u8, found @[]u8: a slice is the address of an array only when its length is a constant, as in `@a[x ..< x + N]`
+```
+
 A slice is an address, so it is the type of a parameter, a local `const`
 or `var`, a result, and the value of `.Some` of an
 [`Option`](/docs/options/#options-of-structs-and-slices) and of `.Ok` of
@@ -1008,7 +1046,9 @@ A view can write a value at or above the limit of a
 [`#[below(n)]` field](/docs/structs/#fields-with-a-limit). Then the next
 `load` of that field traps, as when hostile code writes the value.
 
-A view `@B` of `@A` needs `size_of(B) <= size_of(A)`:
+A slice of a constant length is the address of an array there, as
+[Slices](#slices) gives, so `bitcast(@bytes[at ..< at + 8])` is a view of
+an `@[8]u8`. A view `@B` of `@A` needs `size_of(B) <= size_of(A)`:
 
 ```wyst fails
 fn third(pair: @[2]u64) -> u64 {
@@ -1039,6 +1079,21 @@ fn size(bytes: @[]u8) -> u16 {
 
   const header: @Header = bitcast(bytes)
   return load(@header.size)
+}
+```
+
+A view `@[]F` of the address of an array `@A` has
+`size_of(A) / size_of(F)` elements, a constant, so an index below it
+needs no test:
+
+```wyst
+struct Block {
+  bytes: [64]u8
+}
+
+fn last(block: @Block) -> u64 {
+  const words: @[]u64 = bitcast(@block.bytes)
+  return load(@words[7])
 }
 ```
 
@@ -1078,9 +1133,11 @@ These forms are not implemented now:
 - a view as the value of an address constant or as the first value of a
   module variable, such as `bitcast(@own.lines)`: that value is `bitcast`
   of a `u64` constant, as [Address constants](#address-constants) gives;
-- a view `@[]F` of an address, such as `@[]u8` of a `@Note`;
-- `bitcast` of a slice that is not a local or a parameter, such as
-  `bitcast(@a[4 ..])`: `const s = @a[4 ..]` comes first;
+- a view `@[]F` of an address that is not the address of an array, such
+  as `@[]u8` of a `@Note`;
+- `bitcast` of a slice that is not a local, a parameter, or a slice of a
+  constant length, such as `bitcast(@s[4 ..])` of a slice `s`:
+  `const rest = @s[4 ..]` comes first;
 - a view `@[]F` of `@[]E` whose length needs more than one shift or one
   division, such as `@[]u16` of a slice of 3-byte structs;
 - a view of a slice, or as a slice, of a struct with no fields.
@@ -1382,7 +1439,9 @@ At the address of an array `[N]T`, `store` takes `load` of the address of
 another array of N elements of type `T`, and copies it, or an array
 literal: `[]` writes 0 in each element, and a literal of N elements
 writes each element. An array is only in memory, so `load` of an array is
-only the value of such a `store`. The code is a loop with no call:
+only the value of such a `store`. A slice of a constant length is the
+address of an array there, as [Slices](#slices) gives. The code is a loop
+with no call:
 
 ```wyst
 const iv_bytes: u64 = 12

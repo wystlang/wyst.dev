@@ -83,7 +83,8 @@ This page lists both sides.
   `u64`, also as an `asm` input or an operand, and views: `bitcast` of an
   address or a slice as an address or a slice of another type that holds
   no address, with the access of its operand and the proof that the view
-  is in the memory.
+  is in the memory, and a view `@[]F` of the address of an array, with
+  the length that the array gives.
 - Addresses in memory: fields of plain structs and module variables of
   type `@T`, `@var T`, or an `Option` of one, where `T` is an integer or a
   plain struct, also the struct of the field, so the records of one struct
@@ -100,7 +101,9 @@ This page lists both sides.
   results, `if` values, and the value of `Some` and of `Ok`, `@a[x ..< y]`,
   `@a[..< y]`, and `@a[x ..]` of an array address or a slice, `len`,
   `@s[i]`, `for x in s`, and the check that no `store` writes through a
-  slice of a table.
+  slice of a table. A slice of a constant length `N`, such as
+  `@a[x ..< x + N]`, is the address of an array `@[N]T` where the
+  position takes one.
 - `#[big_endian]` fields of plain structs and `#[big_endian]` registers.
 - `#[below(n)]` fields of plain structs: a load traps on a value that is
   not below `n`, and a store needs a proof of its value.
@@ -112,8 +115,8 @@ This page lists both sides.
   order, the highest values of types, field widths, loads of fields with
   a limit, range loops, conditions, also of `for cond {}` and on a local
   `var` until an assignment, `match` arms, `if` and `match` values, calls,
-  and writes, and the proofs of slices from bounds against a local and
-  lowest values.
+  and writes, the proofs of slices from bounds against a local and
+  lowest values, and the lowest values of the lengths of slice results.
 - Enums as the type of bit fields, constants, parameters, locals, local
   `var`s, results, and fields of plain structs, `pub` enums, enums with
   values as the type of parameters, locals, local `var`s, results, and
@@ -204,8 +207,8 @@ kernel needs it:
 | `bitcast` of a `u8`, `u16`, or `u32` to a type of another width, such as a `u64` or an address | Make a `u64` with `widen` first. |
 | Arrays as values: parameters, locals, and variables, a literal such as `[1, 2]` other than the value of a constant table, of `store` at an array, or of an array field in a literal of `store`, and `load` of an array other than the value of `store` at an array | An array is only the target of an address, an array of devices, or a constant table. |
 | A start of a slice that is not a constant or a local, such as `@a[x + 1 ..]` | Put the start in a local. |
-| `bitcast` of a slice that is not a local or a parameter, such as `bitcast(@a[4 ..])` | Put the slice in a local first: `const s = @a[4 ..]`. |
-| A view `@[]F` of an address, such as `@[]u8` of a `@Note` | View the address as an array, such as `@[12]u8`, and take a slice of the array. |
+| `bitcast` of a slice that is not a local, a parameter, or a slice of a constant length, such as `bitcast(@s[4 ..])` of a slice `s` | Put the slice in a local first: `const rest = @s[4 ..]`. |
+| A view `@[]F` of an address that is not the address of an array, such as `@[]u8` of a `@Note` | View the address as an array, such as `@[12]u8`, and take a view or a slice of the array. |
 | A view `@[]F` of a slice whose length needs more than one shift or one division, such as `@[]u16` of a slice of 3-byte structs, and a view of a slice, or as a slice, of a struct with no fields | Refused. |
 | `len` and an element of a slice that is not a local or a parameter, such as `len(f())` and `@f()[0]` | Put the slice in a local first: `const s = f()`. |
 | A slice parameter of a naked function and a slice of arrays, such as `@[][4]u8` | Refused. |
