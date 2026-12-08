@@ -605,10 +605,12 @@ main.wyst:10:8: error: a call or an `if` or `match` value as an argument of Mark
 
 A plain struct whose fields are `bool` values, integers, enums without
 values, or `#[bits]` structs is also a value: the type of a parameter, a
-local `const`, and a result. The value takes one register for each
-field, in the order of the declaration, as an `Option` takes two. Thus a
-struct value has at most 8 fields, and a parameter of it counts its
-fields in the 8 registers of the parameters of a
+local `const`, a result, and the value of `.Some` of an
+[`Option`](/docs/options/#options-of-structs-and-slices) and of `.Ok` of
+a `Result`. The value takes one register for each field, in the order of
+the declaration. Thus a struct value has at most 8 fields, and at most 7
+in an `Option`, which also takes a register for its tag, and a parameter
+of it counts its fields in the 8 registers of the parameters of a
 [function](/docs/functions/#declaring-a-function).
 
 A struct literal gives the value where its position gives the type, and
@@ -663,10 +665,11 @@ main.wyst:6:16: error: the checker cannot prove that the index is less than 8
 big-endian in memory holds the normal integer.
 
 These forms are not implemented now: a value of a struct with a field of
-another type, such as an array or an address, a local `var` of a struct, an `Option` of
-a struct, an `if` or `match` value of a struct, a struct value in a naked
-function, `@` of a struct local or parameter, and the read of a field of
-the struct of a call. `const x = f()` keeps the struct of a call:
+another type, such as an array or an address, a local `var` of a struct,
+an `Option` of a struct in memory, an `if` or `match` value of a struct, a
+struct value in a naked function, `@` of a struct local or parameter, and
+the read of a field of the struct of a call. `const x = f()` keeps the
+struct of a call:
 
 ```wyst fails
 struct Point {

@@ -6,10 +6,12 @@ summary: Option results, parameters, locals, fields, and values, match, else blo
 ## Option
 
 `Option<T>` is a value of type `T`, or no value. `T` is a value type, an
-enum without values, a `#[bits]` struct, or an address type. Its variants are
-`.Some(value)` and `.None`. An `Option` is the type of a function result,
-of a parameter, and of a local `const`, and memory holds an `Option` of an
-integer, of an enum without values, or of an address, as
+enum without values, a `#[bits]` struct, an address type, a slice type, or
+a [struct value](/docs/structs/#struct-values) with at most 7 fields, as
+[Options of structs and slices](#options-of-structs-and-slices) shows. Its
+variants are `.Some(value)` and `.None`. An `Option` is the type of a
+function result, of a parameter, and of a local `const`, and memory holds
+an `Option` of an integer, of an enum without values, or of an address, as
 [Option fields](#option-fields) shows. A local `var` can hold an `Option`
 of an address, so a loop goes along a list, as
 [Lists](/docs/addresses/#lists) shows. The output `Option<u64>` of an
@@ -34,12 +36,13 @@ an `Option` local or parameter of that type, a `load` of that type, or an
 `if` or `match` value of that type, as [Option values](#option-values)
 shows.
 
-An `Option` takes two registers: the tag, 0 for `None` and not 0 for
-`Some`, and the value of `Some`. `.Some(v)` gives the tag 1, and a `load`
-gives the tag that memory holds. Thus an `Option` parameter takes two of
-the 8 parameter registers. `else`, `?`, and `match` take its value, and
-`==` and `!=` compare two of them, as [Compare options](#compare-options)
-shows. No other operator takes an `Option`.
+An `Option` takes the register of the tag, 0 for `None` and not 0 for
+`Some`, and then the registers of the value of `Some`. `.Some(v)` gives
+the tag 1, and a `load` gives the tag that memory holds. Thus an
+`Option<u64>` parameter takes two of the 8 parameter registers. `else`,
+`?`, and `match` take its value, and `==` and `!=` compare two of them, as
+[Compare options](#compare-options) shows. No other operator takes an
+`Option`.
 
 ## Unwrap with else
 
@@ -573,6 +576,82 @@ fn pick(k: u64) -> Option<u64> {
 main.wyst:12:9: error: expected Option<u64>, found Option<u8>
 ```
 
+## Options of structs and slices
+
+An `Option` of a struct value or of a slice gives more than one value
+from one call, such as a number and the place after it, or `.None` when
+no value is there, so no value of the struct stands for "none". The value takes the register of the tag
+and then one register for each field of the struct, or the address and
+the length of the slice. The name of `.Some(v)`, and the local of `else`
+and of `?`, stands for those registers, as a struct or a slice local does,
+so `v.next` reads a field and `len(v)` gives the length:
+
+```wyst
+pub struct Part {
+  value: u64
+  next: u64
+}
+
+fn digits(text: @[]u8, at: u64) -> Option<Part> {
+  var value: u64 = 0
+
+  var next = at
+  for next < len(text) {
+    const byte = load(@text[next])
+    if byte < '0' || byte > '9' {
+      break
+    }
+
+    value = value * 10 + widen(byte - '0')
+    next += 1
+  }
+
+  if next == at {
+    return .None
+  }
+
+  return .Some({ value = value, next = next })
+}
+
+fn after(text: @[]u8, at: u64) -> Option<@[]u8> {
+  if at > len(text) {
+    return .None
+  }
+  return .Some(@text[at ..])
+}
+
+fn minutes(text: @[]u8) -> Option<u64> {
+  const hours = digits(text, 0)?
+  const rest = after(text, hours.next + 1)?
+  const minutes = digits(rest, 0) else { return .None }
+  return .Some(hours.value * 60 + minutes.value)
+}
+```
+
+A value takes at most 8 registers, so a struct in an `Option` has at most
+7 fields:
+
+```wyst fails
+struct Eight {
+  a: u8
+  b: u8
+  c: u8
+  d: u8
+  e: u8
+  f: u8
+  g: u8
+  h: u8
+}
+
+fn first() -> Option<Eight> {
+  return .None
+}
+```
+
+```text
+main.wyst:12:22: error: an `Option` of struct `Eight`, which has 8 fields, takes 9 registers, but a value takes at most 8
+```
+
 ## Option fields
 
 Memory holds an `Option<T>` with `T` an integer or an enum without
@@ -667,9 +746,10 @@ Through a read-only address, a `load` of `Option<@var T>` gives
 `Result<T, E>` is a value of type `T`, or the cause of a failure. `T` is
 a type that `Option<T>` takes, and `E` is an enum without values. Its
 variants are `.Ok(value)` and `.Err(e)`. A `Result` is the type of a
-function result, of a parameter, and of a local `const`. It takes two
-registers: the tag, 0 for `Err` and 1 for `Ok`, and the value of the
-variant. `else`, `?`, and `match` take a `Result` as they take an
+function result, of a parameter, and of a local `const`. It takes the
+registers of an `Option<T>`: the tag, 0 for `Err` and 1 for `Ok`, and then
+the value of the variant, so `e` of `.Err(e)` is in the register after
+the tag. `else`, `?`, and `match` take a `Result` as they take an
 `Option`, and a `Result` is must-use in the same way. `?` returns the
 `.Err(e)` of its value, so it needs a function whose result is a
 `Result` with the same error type:

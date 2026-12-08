@@ -849,9 +849,10 @@ length of `a`, and that `i` is less than `len(s)`.
 loads each element of `s`, as [Control flow](/docs/control-flow/#for)
 shows.
 
-A slice is an address, so it is the type of a parameter, a local `const`,
-and a result, and never the type of memory, of a module constant, or of a
-module variable:
+A slice is an address, so it is the type of a parameter, a local `const`
+or `var`, a result, and the value of `.Some` of an
+[`Option`](/docs/options/#options-of-structs-and-slices), and never the
+type of memory, of a module constant, or of a module variable:
 
 ```wyst fails
 struct Text {
@@ -865,6 +866,50 @@ main.wyst:2:10: error: a slice is only the type of a parameter, a local, or a re
 
 No operator takes a slice. A slice is not memory, so `@s` of a slice `s`
 is an error.
+
+A local `var` of a slice keeps the rest of the bytes, as a cursor does.
+An assignment gives it another slice, also a slice of itself:
+
+```wyst
+fn fields(bytes: @[]u8) -> u64 {
+  var rest = bytes
+  var count: u64 = 1
+
+  for len(rest) > 0 {
+    if load(@rest[0]) == ':' {
+      count += 1
+    }
+
+    rest = @rest[1 ..]
+  }
+
+  return count
+}
+```
+
+An assignment changes the length, so the checker forgets each bound of
+`len(rest)`, as [Index proofs](/docs/index-proofs/#local-variables)
+gives, and an index after it needs a new proof:
+
+```wyst fails
+fn second(bytes: @[]u8) -> u8 {
+  var rest = bytes
+  if len(rest) < 2 {
+    return 0
+  }
+
+  rest = @rest[1 ..]
+
+  return load(@rest[1])
+}
+```
+
+```text
+main.wyst:9:21: error: the checker cannot prove that the index is less than the length of `rest`
+```
+
+`for x in rest` loads the elements of the slice that `rest` holds at the
+start of the loop, so an assignment in the body does not change them.
 
 An `if` value of a slice gives the slice of the block that runs, in two
 registers, as a call does. It is `@var []T` only when each block gives an
@@ -911,7 +956,7 @@ These forms are not implemented now:
 
 - a start that is not a constant or a local, such as `@a[x + 1 ..]`;
 - `len(f())` and `@f()[i]` of a call `f()`: `const s = f()` comes first;
-- a local `var`, an `Option`, and a `match` value of a slice;
+- a `match` value of a slice;
 - a slice parameter of a naked function;
 - a slice of arrays, such as `@[][4]u8`.
 
