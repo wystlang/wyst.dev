@@ -109,6 +109,30 @@ fn banner() -> @[]u8 {
 }
 ```
 
+Only a constant table holds a `string` in memory, so `bitcast` of an
+integer gives no address of memory that holds a `string`. A type that the
+code names cannot be such an address, as
+[Constant tables](/docs/constants-and-variables/#constant-tables) gives,
+but another block of an `if` or a `match` can give that type to
+`bitcast`, as `@names` does here:
+
+```wyst fails
+struct Name {
+  text: string
+}
+
+const names: [1]Name = [{ text = "a" }]
+
+fn first(x: u64) -> string {
+  const p = if x == 0 { @names } else { bitcast(x) }
+  return load(@p[0].text)
+}
+```
+
+```text
+main.wyst:8:41: error: no type is the address of memory that holds a `string`, because only a constant table holds a `string`; `@c` gives the address of the table `c`
+```
+
 `bitcast(a)` of an `@var` address of memory `a`, or of an `@var` slice
 local or parameter `a`, gives the address as a `u64` where the position
 expects a `u64` or gives no type, as an `asm` input or an operand. It
@@ -526,7 +550,10 @@ A field of a plain struct, also as the element of an array field, can
 hold the address of a record of the same struct, also in an `Option`.
 The address is one word, so the layout of the struct does not need its
 own layout. Thus the records of one struct make a list, or a tree with a
-field such as `children: [2]Option<@var Node>`.
+field such as `children: [2]Option<@var Node>`. A struct that holds a
+`string` cannot hold such an address, because no address type has a
+target that holds a `string`, as
+[Constant tables](/docs/constants-and-variables/#constant-tables) gives.
 
 A local `var` of an `Option` of an address goes along a list. An
 assignment gives it the next link, as in `current = load(@record.next)`.
@@ -1123,8 +1150,11 @@ memory where other code loads an `@var T`.
 [constant table](/docs/constants-and-variables/#constant-tables) `c`, and
 `@m.c` of a `pub` table of the imported module `m`. A table is read-only
 data, so `@c` is a read-only address, and so is each place, slice, and
-view of it. A function can take the address as `@T` and give it as its
-result, as each other address:
+view of it. No type is the address of a table that holds a `string`, as
+[Constant tables](/docs/constants-and-variables/#constant-tables) gives,
+so a function does not take or give such an address, and memory does not
+hold it. A function can take the address of another table as `@T`, and
+give it as its result, as for each other address:
 
 ```wyst
 struct Palette {

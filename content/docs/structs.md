@@ -184,10 +184,11 @@ struct Thread {
 main.wyst:3:9: error: struct `Thread` cannot hold itself
 ```
 
-A field can hold the address of a record of its own struct, also in an
-`Option`, as in `next: Option<@var Thread>`, because the address is one
-word. Thus the records of one struct make a list, as
-[Lists](/docs/addresses/#lists) gives.
+A field of a struct that holds no `string` can hold the address of a
+record of its own struct, also in an `Option`, as in
+`next: Option<@var Thread>`, because the address is one word. Thus the
+records of one struct make a list, as [Lists](/docs/addresses/#lists)
+gives.
 
 ## Packed structs
 
