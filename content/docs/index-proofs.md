@@ -450,10 +450,13 @@ fn record(table: @var [4]u64) {
 main.wyst:5:15: error: the checker cannot prove that this value is less than 4
 ```
 
-When the end `n` of `for i in a ..< n` is a parameter or a module
-variable, the checker proves in the same way that `n` is at most the
-length of the array. For an array of 8, a call that passes 9 as `n` gives
-the error `the checker cannot prove that this argument is less than 9`.
+When the end `n` of `for i in a ..< n` is a parameter, a module
+variable, or a local `var` of a `uN`, the checker proves in the same way
+that `n` is at most the length of the array. For an array of 8, a call
+that passes 9 as `n` gives the error
+`the checker cannot prove that this argument is less than 9`. A first
+value, a write, or an assignment of 9 gives the error
+`the checker cannot prove that this value is less than 9`.
 For `for i in a ..= n`, `n` must be less than the length, so a call that
 passes 8 gives the error
 `the checker cannot prove that this argument is less than 8`.
@@ -661,9 +664,8 @@ main.wyst:9:7: error: the checker cannot prove that this value is less than 8
 ```
 
 An `undo` block runs at a later return, and an assignment before that
-return can change a `var`. Thus in the block, a `var` has only the
-highest value of its type and the proof of its values, also when no
-statement assigns it.
+return can change a `var`. Thus in the block, a `var` has no bound from
+before the block, also when no statement assigns it.
 
 ### Values of a local variable
 
