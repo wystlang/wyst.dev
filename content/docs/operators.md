@@ -222,9 +222,10 @@ operator no type. There, the compiler checks such a left operand after
 the right operand, but the code computes the left operand first. Thus
 such a left operand that gives a
 [linear value](/docs/functions/#linear-values) away or consumes it, as
-`_ = v` does, or that has a `?`, a `return`, or a `break` or `continue`
-that leaves it, is not implemented now. Here `priority` would use the
-interrupt after `end` took it:
+`_ = v` does, or that has a `?`, a `return`, a `break` or `continue`
+that leaves it, a call of a `never` function other than `trap()`, or an
+`asm -> never` block, is not implemented now. Here `priority` would use
+the interrupt after `end` took it:
 
 ```wyst fails
 #[bits]

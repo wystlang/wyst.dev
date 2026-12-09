@@ -1,6 +1,6 @@
 ---
 title: Functions
-summary: Parameters, results, never, results that must be used, linear values and lending, and inline functions.
+summary: Parameters, parameters with a limit, call cycles, results, never, results that must be used, linear values and lending, and inline functions.
 ---
 
 ## Declaring a function
@@ -85,6 +85,104 @@ fn add(a: u64, a: u64) -> u64 {
 
 ```text
 main.wyst:1:16: error: a second parameter `a`
+```
+
+## Parameters with a limit
+
+`#[below(n)]` before a parameter of type `u8`, `u16`, `u32`, or `u64`
+gives it the limit `n`, a constant from 1 to the highest value of the
+type, as for a [field with a limit](/docs/structs/#fields-with-a-limit).
+Each argument needs a proof that it is below `n`, as an
+[index](/docs/index-proofs/) does, so the parameter is at most `n - 1`,
+and the call has no test at run time. The parameter is also at most the
+highest value of its arguments, as for each
+[parameter](/docs/index-proofs/#parameters-and-variables). Here `index`
+is at most 5, so the shift amount `index << 3` is at most 40:
+
+```wyst
+const address: u64 = 0x0256_616c_6501
+
+fn address_byte(#[below(6)] index: u64) -> u8 {
+  return truncate(address << (index << 3) >> 40)
+}
+
+fn first_byte() -> u8 {
+  return address_byte(0)
+}
+```
+
+An argument that the checker cannot prove is an error. `slot + 1` can be
+4, so `next` needs a test of `slot` before the call:
+
+```wyst fails
+const slots: u64 = 4
+
+fn next(#[below(slots)] slot: u64) -> u64 {
+  return pick(slot + 1)
+}
+
+fn pick(#[below(slots)] slot: u64) -> u64 {
+  return slot
+}
+```
+
+```text
+main.wyst:4:20: error: the checker cannot prove that the argument of a parameter with a limit is less than 4
+```
+
+A limit on a parameter of another type is an error. The code can start
+the entry and a naked function with no call, so no argument gives the
+proof there, and a limit on a parameter of these is an error.
+
+## Call cycles
+
+A call that can come back to a function that did not return makes a
+call cycle. Each call puts a frame on the stack, so the
+[stack check](/docs/boot-and-exceptions/#the-size-of-the-stack) refuses
+a cycle with no bound. A cycle has a bound when each function of the
+cycle has exactly one parameter with a limit, and each call of the cycle
+gives that parameter the parameter with a limit of the caller plus a
+constant of 1 or more, as in `skip(values, next, level + 1)`. The value
+then rises along each path of the cycle and stays below each limit, so a
+stack holds at most `n` frames of a function of the cycle with the limit
+`n`, and the check counts each of these frames, as
+[Stacks](/docs/layout-files/#stacks) gives. A call in the body of an
+inline function is in the code of its caller, and the compiler does not
+take its argument as the parameter of that caller plus a constant, so a
+cycle with such a call is an error.
+
+The code, not the compiler, tests the level before the call, so input
+with too many levels gets a result and no trap. Here `skip` moves past a
+value of a nested format, as a parser does:
+
+```wyst
+const levels: u64 = 4
+
+// Moves past the value at `at` of `values`, in which a byte N above 0
+// starts a list of N values, and gives the place after it.
+fn skip(values: @[]u8, at: u64, #[below(levels)] level: u64) -> Option<u64> {
+  if at >= len(values) {
+    return .None
+  }
+
+  const count: u64 = widen(load(@values[at]))
+  var next = at + 1
+
+  if count == 0 {
+    return .Some(next)
+  }
+
+  if level >= levels - 1 {
+    return .None
+  }
+
+  for _ in 0 ..< count {
+    const after = skip(values, next, level + 1)?
+    next = after
+  }
+
+  return .Some(next)
+}
 ```
 
 ## Results
@@ -235,11 +333,13 @@ main.wyst:3:3: error: this statement is not reachable
 or a [struct with no fields](/docs/structs/#structs-with-no-fields)
 makes its type linear. A value of a linear type stands for a duty that the
 program must do, such as the end of an interrupt that it acknowledged. No
-path that returns can drop the value: each path gives it to an `xfer`
-parameter or to `return`, or the module that declares the type consumes
-it with `_ = v`. A path that calls a `never` function, or that ends in
-an [`asm -> never` block](/docs/assembly/#blocks-that-do-not-return),
-keeps it with no error.
+path can drop the value: each path gives it to an `xfer` parameter or to
+`return`, or the module that declares the type consumes it with `_ = v`.
+This is also true for a path that ends at a call of a `never` function or
+in an [`asm -> never` block](/docs/assembly/#blocks-that-do-not-return):
+the code that runs next does not do the duty of the value. Only a path to
+`trap()`, which stops the program, and a path into a `for {}` without a
+`break`, which does not end, keep the value with no error.
 
 ```wyst
 #[bits]
@@ -291,8 +391,9 @@ dead: in `return v` and `return .Some(v)`, at the end of a block of an
 `xfer` parameter without `xfer`. `v.F` reads a field and keeps `v`.
 
 A path that keeps the value to a `return`, to a `break` or `continue`
-that leaves its block, or to the end of its block or function, drops it,
-which is an error:
+that leaves its block, to the end of its block or function, or to a call
+of a `never` function other than `trap()` or an `asm -> never` block,
+drops it, which is an error:
 
 ```wyst fails
 #[bits]
@@ -323,10 +424,51 @@ fn handle(stop: bool) {
 main.wyst:18:5: error: this path drops linear local `interrupt`
 ```
 
+Here the path through the call of `idle` does not end the interrupt:
+
+```wyst fails
+#[bits]
+linear struct Interrupt: u16 {
+  NUMBER: u16 at 0..=15
+}
+
+fn acknowledge() -> Option<Interrupt> {
+  return .Some({ NUMBER = 30 })
+}
+
+fn end(interrupt: xfer Interrupt) {
+  _ = interrupt
+}
+
+fn idle() -> never {
+  for {
+    asm {
+      wfi
+    }
+  }
+}
+
+fn handle(stop: bool) -> never {
+  const interrupt = acknowledge() else { idle() }
+
+  if stop {
+    idle()
+  }
+
+  end(xfer interrupt)
+  idle()
+}
+```
+
+```text
+main.wyst:26:5: error: this call does not return, so it drops linear local `interrupt`
+```
+
 The call takes `v` only after its last argument, as the code does. Thus
-a later argument cannot use `v`, and a `?`, a `return`, a `break`, or a
-`continue` in a later argument, also in a call in that argument, keeps
-`v`. Here the path through `?` drops the interrupt:
+a later argument cannot use `v`, and a `?`, a `return`, a `break`, a
+`continue`, a call of a `never` function, or an `asm -> never` block in a
+later argument, also in a call in that argument, keeps `v`. Here the path
+through `?` drops the interrupt:
 
 ```wyst fails
 #[bits]
@@ -366,10 +508,11 @@ main.wyst:21:21: error: this path drops linear local `interrupt`
 
 A call, a literal, or an `if` or `match` value as the argument of an
 `xfer` parameter also goes to the call only after the last argument.
-Thus a `?`, a `return`, a `break`, or a `continue` in a later argument
-that leaves the call drops the value, which is an error. A `break` or
-`continue` of a loop in the argument stays in the call, so it is
-correct. Here the path through `?` drops the interrupt of `timer()`:
+Thus a `?`, a `return`, a `break`, a `continue`, a call of a `never`
+function other than `trap()`, or an `asm -> never` block in a later
+argument that leaves the call drops the value, which is an error. A
+`break` or `continue` of a loop in the argument stays in the call, so it
+is correct. Here the path through `?` drops the interrupt of `timer()`:
 
 ```wyst fails
 #[bits]
@@ -539,9 +682,11 @@ the value for the call. The argument is a linear local or parameter
 without `xfer`, and the caller keeps it, so a path after the call can use
 it. The function can read the fields of the value and lend it again, but
 it cannot consume it, give it to an `xfer` parameter other than of a
-`never` function, or return it, and the end of the function does not
-drop it. A [struct with no fields](/docs/structs/#structs-with-no-fields)
-has no bytes, so a linear one is a proof that takes no register, such as
+`never` function, or return it. The function does not own the value, so
+the end of the function and a path to a call of a `never` function do
+not drop it. A
+[struct with no fields](/docs/structs/#structs-with-no-fields) has no
+bytes, so a linear one is a proof that takes no register, such as
 the proof that the CPU holds a lock:
 
 ```wyst

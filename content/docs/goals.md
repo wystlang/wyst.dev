@@ -20,13 +20,11 @@ These properties together are the reason for the language:
   and the rules for addresses give this: an address leaves its function
   only as the [result](/docs/addresses/#address-results), and each index
   is proved. Each `bitcast` marks a fact that the program trusts.
-- **Linear resources.** A `linear` value cannot leave a returning path
-  without the declaring module consuming it. Thus the compiler refuses a
-  returning path that forgets the end-of-interrupt write, as
-  [Linear values](/docs/functions/#linear-values) shows. The check of a
-  linear value on a path that ends at a call of a `never` function other
-  than `trap`, or at an `asm` block with the output `never`, is not
-  implemented now.
+- **Linear resources.** A `linear` value cannot leave a path without the
+  declaring module consuming it, also a path that ends at a call of a
+  `never` function other than `trap` or at an `asm -> never` block. Thus
+  the compiler refuses a path that forgets the end-of-interrupt write, as
+  [Linear values](/docs/functions/#linear-values) shows.
 - **Typed registers.** Register maps, devices, and system registers are
   declarations that the compiler understands.
 - **Deterministic output.** The compiler writes AArch64 ELF files without
@@ -44,14 +42,15 @@ These properties together are the reason for the language:
 - A new word, clause, attribute, or layout key needs a user in the kernel
   before it enters the language.
 - The compiler infers what a function body proves. The program compiles as
-  one unit, so every call has a known body. A signature states only types
-  and parameter modes.
+  one unit, so every call has a known body. A signature states only
+  types, parameter modes, and the limits of parameters.
 - Delete before you document.
 
 ## What the compiler infers
 
-A signature states only types and parameter modes. The compiler infers the
-rest from the body:
+A signature states only types, parameter modes, and the
+[limits of parameters](/docs/functions/#parameters-with-a-limit). The
+compiler infers the rest from the body:
 
 - The type of an address gives its access, `@T` or `@var T`, so the
   compiler infers no store through a parameter and no address that a

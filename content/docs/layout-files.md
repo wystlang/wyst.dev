@@ -424,6 +424,56 @@ main.wyst:9:3: error: `main.run` starts on a new stack of 32 bytes, but it can u
 `x29` and `x30`. The frames are a multiple of 16 bytes, because `sp` stays
 16-byte aligned.
 
+A [call cycle](/docs/functions/#call-cycles) with a limit counts the
+frame of each function of the cycle `n` times, with the limit `n` of its
+parameter. With the same layout:
+
+```layout check
+entry main._start at 0x4008_0000
+region ram: readwrite at 0x4008_0000 size 0x0001_0000
+section .text: code in ram align 16
+section .data: data in ram after .text align 8
+symbol __stack_top: u64 = 0x4009_0000
+stack 32
+```
+
+the three frames of `walk` use 96 bytes, so the build fails:
+
+```wyst fails
+var ticks: u64 = 0
+
+#[naked]
+pub fn _start() -> never {
+  asm(top in x0 = __stack_top) {
+    add sp, x0, #0
+  }
+
+  run()
+}
+
+fn run() -> never {
+  for {
+    walk(0)
+  }
+}
+
+const levels: u64 = 3
+
+fn walk(#[below(levels)] level: u64) {
+  const before = ticks
+
+  if level < levels - 1 {
+    walk(level + 1)
+  }
+
+  ticks = before + 1
+}
+```
+
+```text
+main.wyst:9:3: error: `main.run` starts on a new stack of 32 bytes, but it can use 96 bytes with its calls, in these frames: `main.run` 0, `main.walk` 3 times 32
+```
+
 ## Symbols
 
 Each layout symbol becomes an absolute global symbol of the ELF file. A

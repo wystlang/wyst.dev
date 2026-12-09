@@ -21,9 +21,9 @@ A field type is `u8` to `u64`, `i8` to `i64`, an
 [enum](/docs/enums-and-bit-structs/#enum-values) of `u8` to `u64`, also
 [with values](/docs/enums-and-bit-structs/#enums-with-values), an
 [`Option`](/docs/options/#option-fields) of one of these that has no
-values, a `bool`, a plain struct, a
-[`#[bits]` struct](/docs/enums-and-bit-structs/#values), which holds its
-backing integer, an [address](/docs/addresses/#addresses-in-memory) of
+values or of a [struct value](#struct-values), a `bool`, a plain struct,
+a [`#[bits]` struct](/docs/enums-and-bit-structs/#values), which holds
+its backing integer, an [address](/docs/addresses/#addresses-in-memory) of
 `u8` to `u64`, of `i8` to `i64`, or of a plain struct, also in an
 `Option`, or an array `[N]T` of one of these:
 
@@ -108,8 +108,8 @@ the type of a device of another module, as
 
 Each module that imports the module uses each field of a `pub` struct, so
 a field of a plain struct or of a `#[bits]` struct that is not `pub`, of
-an array of one, or of an `Option` of such a `#[bits]` struct, would give
-it the fields of that struct. Such a field is not implemented now:
+an array of one, or of an `Option` of one, would give it the fields of
+that struct. Such a field is not implemented now:
 
 ```wyst fails
 struct Hidden {
@@ -146,9 +146,13 @@ A plain struct lays out its fields as C does, unless it is
 - Each field starts at the next multiple of its alignment. The alignment
   of `uN` is its size, the alignment of an array is the alignment of its
   element, and the alignment of a struct is the largest alignment of its
-  fields. An `Option<T>` is the tag and the value, each in a word of the
-  width of `T`, so an `Option<u64>` has 16 bytes, with the alignment 8.
-  An address, also in an `Option`, has 8 bytes, with the alignment 8.
+  fields. An `Option<T>` is the tag, in a word of the alignment of `T`,
+  and then the value, so an `Option<u64>` has 16 bytes, with the
+  alignment 8. An `Option` of a struct value is the tag, in a word of the
+  alignment of the struct, and then the struct, as
+  [Options of struct values in memory](/docs/options/#options-of-struct-values-in-memory)
+  gives. An address, also in an `Option`, has 8 bytes, with the alignment
+  8.
 - The size of a struct is a multiple of its alignment.
 
 Thus `Slot` above is 16 bytes. In `Table` below, `marks` starts at byte 2,
@@ -184,7 +188,9 @@ struct Thread {
 main.wyst:3:9: error: struct `Thread` cannot hold itself
 ```
 
-A field of a struct that holds no `string` can hold the address of a
+An `Option` of a struct in memory holds the struct, so a struct also
+cannot hold an `Option` of itself, such as `next: Option<Thread>`. A
+field of a struct that holds no `string` can hold the address of a
 record of its own struct, also in an `Option`, as in
 `next: Option<@var Thread>`, because the address is one word. Thus the
 records of one struct make a list, as [Lists](/docs/addresses/#lists)
@@ -340,10 +346,63 @@ fn follow(strip: @var Strip, place: u64) {
 ```
 
 Hostile code or a device can write the memory, so the load tests the
-value: one compare and one branch, as `/` tests its divisor. A field
-whose bad value must not stop the code, such as a count in a message of
-another domain, has no limit, and the code tests its value. The
-attribute does not change the layout.
+value: one compare and one branch, as `/` tests its divisor. A `load` of
+an `Option` of the struct loads and tests the field only for a tag that
+is not 0, so a `.None` does not trap on the bytes of the field, as
+[Options of struct values in memory](/docs/options/#options-of-struct-values-in-memory)
+gives. The attribute does not change the layout.
+
+The `load` of a field with a limit can have an `else` block. The block
+runs in place of the trap when the value is not below the limit, and it
+must not reach its end, as the `else` block of an
+[Option](/docs/options/#unwrap-with-else) must. Thus a field whose bad
+value must not stop the code, such as a count in a message of another
+domain, has a limit too, and the code that receives the message loads it
+with an `else` block. The value after the statement keeps the highest
+value of the load, `n - 1`:
+
+```wyst
+const host_limit: u64 = 32
+
+// A note of another domain, which can be hostile.
+struct Note {
+  #[below(host_limit + 1)] count: u64
+  bytes: [host_limit]u8
+}
+
+// Gives the sum of the bytes of the host of `note`, or 0 for a bad note.
+fn sum(note: @Note) -> u64 {
+  const count = load(@note.count) else { return 0 }
+
+  var total: u64 = 0
+
+  for i in 0 ..< count {
+    total += widen(load(@note.bytes[i]))
+  }
+
+  return total
+}
+```
+
+`const`, `var`, `return`, and a statement that drops the value take the
+block. `else` after another `load` that gives no `Option` is an error: of
+a field with no limit, whose values are all correct, or of a plain struct
+as a [value](#struct-values), whose fields with a limit trap:
+
+```wyst fails
+struct Note {
+  count: u64
+}
+
+fn read(note: @Note) -> u64 {
+  const count = load(@note.count) else { return 0 }
+  return count
+}
+```
+
+```text
+main.wyst:6:17: error: `else` after `load` takes an `Option` or a field with a limit, and this load of u64 is not of a field with a limit
+```
 
 The value of the field in a `store`, in a struct literal, and in a
 constant table needs a proof that it is below `n`, as an index does. A
@@ -526,7 +585,7 @@ const broadcast: Ethernet = { destination = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff]
 gives the offset of field `f` in the plain struct `T`. Both are `u64`
 constants. The argument `T` is a type: `u8`, `u16`, `u32`, `u64`, an
 enum of one of these, a plain struct, or, for `size_of`, a `#[bits]`
-struct, an `Option` in memory, such as `Option<u64>` or
+struct, an `Option` in memory, such as `Option<u64>`, `Option<Slot>`, or
 `Option<@Slot>`, or an array of them, such as `[4]Slot`. A module
 constant or a `static_assert` that uses them comes after the declaration
 of `T`. A function that uses them can come before it.
@@ -754,7 +813,7 @@ main.wyst:8:3: error: a field of struct variable `p` is not a target; an assignm
 ```
 
 These forms are not implemented now: a value of a struct with a field of
-another type, such as an array or an address, an `Option` of a struct in
+another type, such as an array or an address, also in an `Option` in
 memory, and `@` of a struct local or parameter. A struct value in a naked
 function is an error, because such a function keeps one parameter in
 each register.
@@ -762,8 +821,8 @@ each register.
 A literal names the fields in any order, but the value has them in the
 order of the declaration. Thus a literal in another order with a call or
 a register read is not implemented now, because the calls and the reads
-would not run in the order of the source. A module variable cannot hold
-a struct.
+would not run in the order of the source. A module variable of a
+struct, also in an `Option`, is not implemented now.
 
 A parameter or a result of a `pub` function that is a value of a plain
 struct or of a `#[bits]` struct that is not `pub`, also in an `Option`,
