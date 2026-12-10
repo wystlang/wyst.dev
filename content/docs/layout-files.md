@@ -81,7 +81,7 @@ and the layout names it.
 | Section | Holds | Rule |
 | --- | --- | --- |
 | `.text` | Functions | A `code` section. |
-| `.rodata` | String literals, each one its `u64` length and then its bytes | A `rodata` section, with an alignment of at least 8. |
+| `.rodata` | The strings and the constant tables that the code uses, each string its `u64` length and then its bytes | A `rodata` section, with an alignment of at least 8 for a string and of each table. |
 | `.data` | Module variables | A `data` section, with an alignment of at least the largest variable. |
 | `.vectors` | The exception vector table | A `code` section, with an alignment of at least 0x800. |
 | `.name` | The functions of a line `functions m in .name`, and the functions with `#[section(.name)]` | A `code` section other than `.vectors`. |

@@ -673,6 +673,9 @@ then each function of the vector table in entry order, then the other
 functions breadth first. Each function adds its new callees and the new
 functions that it takes with `@` to the end of the order, in the order of
 their first use. A function that the entry and the vector table do not
-reach gets no code. The linker then writes the branch offsets and the
-addresses. The ELF file has no relocations. See
+reach gets no code. `.rodata` holds only the strings and the constant
+tables whose address that code takes, and each string that such a table
+holds, in the order that the checker reads them, and a table that the
+code does not use has no ELF symbol. The linker then writes the branch
+offsets and the addresses. The ELF file has no relocations. See
 [ELF output](/docs/elf-output/).
