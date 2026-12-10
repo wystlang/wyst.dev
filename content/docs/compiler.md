@@ -72,9 +72,15 @@ target, such as `kernel.boot`.
 
 ## What the build makes
 
-- The compiler checks every function. It generates code only for the
-  functions that the entry, the exception vector table, or a function
-  symbol of the layout can reach, through calls and `@`.
+- The compiler checks every function and every constant. It generates
+  code only for the functions that the entry, the exception vector table,
+  or a function symbol of the layout can reach, through calls and `@`.
+- The image holds only the strings and the constant tables that the code
+  of these functions uses, and each string that such a table holds. Thus
+  an image that imports a module for one function does not get the data
+  of its other functions. An error in a constant that no such code uses
+  stays an error, and the build reads the file of each
+  [`#[file]`](/docs/constants-and-variables/#files-of-data) constant.
 - Each module variable goes in `.data`, with its natural alignment, in
   module and declaration order.
 - The output depends only on the source files, the files of the
@@ -102,6 +108,8 @@ functions:
 
 - The symbol of a function is `module.function`, a function symbol.
 - The symbol of a module variable is `module.var`, an object symbol.
+- The symbol of a constant table in the image is `module.table`, an
+  object symbol. A table that the image does not hold has no symbol.
 - The symbol of the vector table is `module.name`, a function symbol of
   0x800 bytes.
 - A `pub` item has a global symbol. The other items have local symbols.

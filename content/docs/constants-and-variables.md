@@ -58,7 +58,8 @@ A constant can also be a [`string`](/docs/values/#strings). Its value is
 a string literal, a `string` constant, or the bytes of a file, as
 [Files of data](#files-of-data) gives, and each use of its name is a use
 of the literal, so `len(name)` is a constant, and the compiler proves
-`@name[i]` as for the literal:
+`@name[i]` as for the literal. A `string` constant that only `len` takes
+is not in `.rodata`, as a literal that only `len` takes is not:
 
 ```wyst
 const longest: string = "transfer-encoding"
@@ -153,8 +154,10 @@ An array literal has no type of its own, so it is only the value of a
 constant table, where the table needs its type, of `store` at an array,
 as [load and store](/docs/addresses/#load-and-store) gives, and of an
 array field in a [literal of `store`](/docs/structs/#struct-literals). A table is in the
-section `.rodata`, after the string literals, and it has at most 65536
-bytes now.
+section `.rodata`, after the strings, and it has at most 65536 bytes now.
+The image holds a table only when reached code uses it, as
+[What the build makes](/docs/compiler/#what-the-build-makes) gives, but
+the compiler checks each table.
 
 An element or a field of a table can be a `string`. Its value is a string
 literal or a `string` constant, the table holds the address of the
@@ -217,9 +220,11 @@ error. Each name of the path must be equal to the name of the directory
 or file, also in case, as for an [import](/docs/compiler/#module-paths).
 The canonical path of the file, which follows each link, must be below
 the root, the directory of the file that `wync build` takes. A table
-needs a file of N bytes. The file is an input of the build, so the same
-sources, files, and layout give the same image. Thus large data, such as
-the masks of a font, is a file and not the escapes of a string literal.
+needs a file of N bytes. The build reads the file also when no reached
+code uses the constant, but then the image does not hold its bytes. The
+file is an input of the build, so the same sources, files, and layout
+give the same image. Thus large data, such as the masks of a font, is a
+file and not the escapes of a string literal.
 
 The file `data/greeting.txt` holds one line:
 
