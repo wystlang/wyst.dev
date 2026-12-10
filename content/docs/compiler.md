@@ -108,6 +108,8 @@ functions:
 
 - The symbol of a function is `module.function`, a function symbol.
 - The symbol of a module variable is `module.var`, an object symbol.
+- The symbol of a constant table in the image is `module.table`, an
+  object symbol. A table that the image does not hold has no symbol.
 - The symbol of the vector table is `module.name`, a function symbol of
   0x800 bytes.
 - A `pub` item has a global symbol. The other items have local symbols.

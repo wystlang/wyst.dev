@@ -669,13 +669,16 @@ and `i` in `x1`, so the load of `element` is `ldr x0, [x0, x1, lsl #3]`.
 ## Linking
 
 The linker puts each function in its section, in this order: the entry,
-then each function of the vector table in entry order, then the other
-functions breadth first. Each function adds its new callees and the new
-functions that it takes with `@` to the end of the order, in the order of
-their first use. A function that the entry and the vector table do not
-reach gets no code. `.rodata` holds only the strings and the constant
-tables whose address that code takes, and each string that such a table
-holds, in the order that the checker reads them, and a table that the
-code does not use has no ELF symbol. The linker then writes the branch
-offsets and the addresses. The ELF file has no relocations. See
-[ELF output](/docs/elf-output/).
+then each function of the vector table in entry order, then the function
+of each [function symbol](/docs/layout-files/#function-symbols) of the
+layout in file order, then the other functions breadth first. Each
+function adds its new callees and the new functions that it takes with
+`@` to the end of the order, in the order of their first use. A function
+that the entry, the vector table, and the function symbols of the layout
+do not reach gets no code. `.rodata` holds only the strings and the
+constant tables whose address the code of the reached functions takes,
+and each string that such a table holds. The strings come first, and
+then the tables, each in the order that the checker reads them. A table
+that the code of the reached functions does not use has no ELF symbol.
+The linker then writes the branch offsets and the addresses. The ELF
+file has no relocations. See [ELF output](/docs/elf-output/).

@@ -220,11 +220,11 @@ error. Each name of the path must be equal to the name of the directory
 or file, also in case, as for an [import](/docs/compiler/#module-paths).
 The canonical path of the file, which follows each link, must be below
 the root, the directory of the file that `wync build` takes. A table
-needs a file of N bytes. The file is an input of the build, so the same
-sources, files, and layout give the same image. The build reads the file
-also when no reached code uses the constant, but then the image does not
-hold its bytes. Thus large data, such as the masks of a font, is a file
-and not the escapes of a string literal.
+needs a file of N bytes. The build reads the file also when no reached
+code uses the constant, but then the image does not hold its bytes. The
+file is an input of the build, so the same sources, files, and layout
+give the same image. Thus large data, such as the masks of a font, is a
+file and not the escapes of a string literal.
 
 The file `data/greeting.txt` holds one line:
 
