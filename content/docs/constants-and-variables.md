@@ -154,7 +154,18 @@ An array literal has no type of its own, so it is only the value of a
 constant table, where the table needs its type, of `store` at an array,
 as [load and store](/docs/addresses/#load-and-store) gives, and of an
 array field in a [literal of `store`](/docs/structs/#struct-literals). A table is in the
-section `.rodata`, after the strings, and it has at most 65536 bytes now.
+section `.rodata`, after the strings. A table with a value has at most
+65536 bytes now, and a table of a file, as [Files of data](#files-of-data)
+gives, has no such limit:
+
+```wyst fails
+const pages: [65537]u8 = []
+```
+
+```text
+main.wyst:1:14: error: a constant table with a value of more than 65536 bytes is not implemented now, and `pages` has 65537
+```
+
 The image holds a table only when reached code uses it, as
 [What the build makes](/docs/compiler/#what-the-build-makes) gives, but
 the compiler checks each table.
@@ -220,7 +231,8 @@ error. Each name of the path must be equal to the name of the directory
 or file, also in case, as for an [import](/docs/compiler/#module-paths).
 The canonical path of the file, which follows each link, must be below
 the root, the directory of the file that `wync build` takes. A table
-needs a file of N bytes. The build reads the file also when no reached
+needs a file of N bytes, also of more than the 65536 bytes of a table
+with a value. The build reads the file also when no reached
 code uses the constant, but then the image does not hold its bytes. The
 file is an input of the build, so the same sources, files, and layout
 give the same image. Thus large data, such as the masks of a font, is a
