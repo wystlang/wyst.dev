@@ -346,9 +346,9 @@ fn follow(strip: @var Strip, place: u64) {
 ```
 
 Hostile code or a device can write the memory, so the load tests the
-value: one compare and one branch, as `/` tests its divisor. A `load` of
-an `Option` of the struct loads and tests the field only for a tag that
-is not 0, so a `.None` does not trap on the bytes of the field, as
+value: one compare and one branch. A `load` of an `Option` of the struct
+loads and tests the field only for a tag that is not 0, so a `.None`
+does not trap on the bytes of the field, as
 [Options of struct values in memory](/docs/options/#options-of-struct-values-in-memory)
 gives. The attribute does not change the layout.
 

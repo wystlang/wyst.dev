@@ -4,8 +4,8 @@ summary: Arithmetic that wraps, division, remainder, shifts, comparisons, preced
 ---
 
 The operators take two operands of the same type and give that type, or a
-`bool` for a comparison. No operator has undefined behavior, and only a
-division by 0 can fail at run time. An operand can be a call, as
+`bool` for a comparison. No operator has undefined behavior, and no
+operator fails at run time. An operand can be a call, as
 [Functions](/docs/functions/#results-must-be-used) shows.
 
 ## Arithmetic
@@ -28,7 +28,8 @@ fn step(y: i8) -> i8 {
 remainder. For a `uN`, it divides without sign. For an `iN`, it divides
 with the sign and rounds toward 0, and the remainder has the sign of `a`:
 `-7 / 2` is -3, and `-7 % 2` is -1. -2^(N-1) / -1 wraps to -2^(N-1). When
-`b` is 0 at run time, the code traps, as `trap()` does:
+`b` is 0 at run time, `a / b` is 0 and `a % b` is `a`, as the A64
+instructions give:
 
 ```wyst
 const slots: u64 = 6
@@ -434,8 +435,9 @@ only `store` changes memory.
 
 `value` has the type of the variable, and a literal takes that type. A
 compound assignment has the rules of its operator: `+=`, `-=`, and `*=`
-wrap modulo 2^N, `/=` and `%=` trap on a divisor of 0 at run time, and an
-amount of `<<=` or `>>=` that is not a constant needs a proof. For
+wrap modulo 2^N, `/=` gives 0 and `%=` keeps the value on a divisor of 0
+at run time, and an amount of `<<=` or `>>=` that is not a constant needs
+a proof. For
 `credits` equal to 0, `spend` gives it the value 255:
 
 ```wyst
