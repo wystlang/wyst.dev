@@ -13,23 +13,15 @@ The grammar is a parsing expression grammar: `/` is an ordered choice,
 
 ## Words
 
-Twenty-one keywords are reserved:
-
-```text
-import  pub  fn  struct  enum  interface  const  var
-if  else  for  break  continue  return  match  goto
-mut  xfer  linear  asm  undo
-```
-
-No other word is reserved. A declaration, an import, a parameter, and a
-local cannot take a builtin name, but a field and an argument can. `_`
+Only the [21 keywords](/docs/words/#keywords) are reserved.
+A declaration, import, parameter or local cannot take a
+[builtin name](/docs/words/#builtin-names). Fields and arguments can. `_`
 alone discards and is never a name: a parameter or a loop variable `_`
 gets no name, `_ = e` drops a value or consumes a linear one, a read of
 `_` is an error, and a declaration, an import, or a local cannot be `_`.
 Attribute names, register names, register access kinds, and assembly
 operand kinds are ordinary names. `in` and `at` have a meaning only in the
 positions below.
-[Keywords and builtins](/docs/words/) lists each word.
 
 ## Lexical forms
 
