@@ -20,9 +20,10 @@ These properties together are the reason for the language:
   and the rules for addresses give this: an address leaves its function
   only as the [result](/docs/addresses/#address-results), and each index
   is proved. Each `bitcast` marks a fact that the program trusts.
-- **Linear resources.** A `linear` value cannot leave a function without
-  the declaring module consuming it. Thus the compiler refuses a
-  forgotten end-of-interrupt write, as
+- **Linear resources.** A `linear` value cannot leave a path without the
+  declaring module consuming it, also a path that ends at a call of a
+  `never` function other than `trap` or at an `asm -> never` block. Thus
+  the compiler refuses a path that forgets the end-of-interrupt write, as
   [Linear values](/docs/functions/#linear-values) shows.
 - **Typed registers.** Register maps, devices, and system registers are
   declarations that the compiler understands.
@@ -41,14 +42,15 @@ These properties together are the reason for the language:
 - A new word, clause, attribute, or layout key needs a user in the kernel
   before it enters the language.
 - The compiler infers what a function body proves. The program compiles as
-  one unit, so every call has a known body. A signature states only types
-  and parameter modes.
+  one unit, so every call has a known body. A signature states only
+  types, parameter modes, and the limits of parameters.
 - Delete before you document.
 
 ## What the compiler infers
 
-A signature states only types and parameter modes. The compiler infers the
-rest from the body:
+A signature states only types, parameter modes, and the
+[limits of parameters](/docs/functions/#parameters-with-a-limit). The
+compiler infers the rest from the body:
 
 - The type of an address gives its access, `@T` or `@var T`, so the
   compiler infers no store through a parameter and no address that a
@@ -56,14 +58,15 @@ rest from the body:
   `noescape` marker.
 - There are no effect clauses. Inference of the effects of each call is not
   implemented now.
-- Each value result, address result, and `Option` result of a call must
-  be used. A linear value must also be used, and an unread binding does
-  not count as a use.
+- Each value result, address result, `Option` result, and `Result`
+  result of a call must be used. A linear value must also be used, and an
+  unread binding does not count as a use.
 - Interface methods use named parameters. There are no function pointer
   types. Interfaces are not implemented now.
 - An `else` block that must exit replaces manual unwrap arms. No keyword
-  marks the unwrap: `const x = f()` keeps the `Option`, and `else`, `?`,
-  or a `match` with the patterns `.Some(v)` and `.None` unwraps it.
+  marks the unwrap: `const x = f()` keeps the `Option` or the `Result`,
+  and `else`, `?`, or a `match` with the patterns of its variants unwraps
+  it.
 
 ## Optimization
 
@@ -106,7 +109,7 @@ change before it enters:
 
 - concurrency clauses, contracts, and compile-time meta-operations;
 - a protocol for interactive outcomes: `Result`, `match`, and `?` do this
-  work (`Result`, and `match` on a `Result`, are not implemented now);
+  work;
 - staged specialization (`comptime`, `where`) and conditional compilation
   (`#if`, `#target`): the build selects the target;
 - floating point, also as an `asm` line, and `switch`. The

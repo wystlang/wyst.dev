@@ -14,6 +14,8 @@
 //   ```wyst dir/name.wyst   a module that the other examples of the page
 //                           import; the importing examples check it
 //   ```wyst fragment        not checked
+//   ```text name            a file that the examples of the page read with
+//                           `#[file("name")]`
 //   ```layout check         the layout of the ```wyst example directly
 //                           after it, in place of the layout below
 //
@@ -99,6 +101,17 @@ function examples(file) {
 		.filter(Boolean);
 }
 
+// Gives the name and the text of each ```text fence with a name, a file
+// that the examples of the page read with `#[file]`.
+function dataFiles(file) {
+	const tokens = new MarkdownIt().parse(fs.readFileSync(file, "utf8"), {});
+	return tokens
+		.filter((token) => token.type === "fence")
+		.map((fence) => ({ words: fence.info.trim().split(/\s+/), text: fence.content }))
+		.filter(({ words }) => words[0] === "text" && words.length > 1)
+		.map(({ words, text }) => ({ name: words[1], text }));
+}
+
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "wyst-examples-"));
 let failures = 0;
 let count = 0;
@@ -113,11 +126,16 @@ function report(where, actual, expected) {
 for (const file of fs.readdirSync(DOCS).filter((f) => f.endsWith(".md")).sort()) {
 	const all = examples(path.join(DOCS, file));
 	const support = all.filter((example) => example.name.includes("/"));
+	const data = dataFiles(path.join(DOCS, file));
 	for (const example of all.filter((example) => !example.name.includes("/"))) {
 		const dir = fs.mkdtempSync(path.join(work, "example-"));
 		for (const module of support) {
 			fs.mkdirSync(path.join(dir, path.dirname(module.name)), { recursive: true });
 			fs.writeFileSync(path.join(dir, module.name), module.source);
+		}
+		for (const { name, text } of data) {
+			fs.mkdirSync(path.join(dir, path.dirname(name)), { recursive: true });
+			fs.writeFileSync(path.join(dir, name), text);
 		}
 		fs.writeFileSync(path.join(dir, example.name), example.source);
 		report(`content/docs/${file}:${example.line}`, check(dir, example.name, example.layout), example.expected);

@@ -109,10 +109,34 @@ fn banner() -> @[]u8 {
 }
 ```
 
+Only a constant table holds a `string` in memory, so `bitcast` of an
+integer gives no address of memory that holds a `string`. A type that the
+code names cannot be such an address, as
+[Constant tables](/docs/constants-and-variables/#constant-tables) gives,
+but another block of an `if` or a `match` can give that type to
+`bitcast`, as `@names` does here:
+
+```wyst fails
+struct Name {
+  text: string
+}
+
+const names: [1]Name = [{ text = "a" }]
+
+fn first(x: u64) -> string {
+  const p = if x == 0 { @names } else { bitcast(x) }
+  return load(@p[0].text)
+}
+```
+
+```text
+main.wyst:8:41: error: no type is the address of memory that holds a `string`, because only a constant table holds a `string`; `@c` gives the address of the table `c`
+```
+
 `bitcast(a)` of an `@var` address of memory `a`, or of an `@var` slice
-local or parameter `a`, gives the address as a `u64` where the position
-expects a `u64` or gives no type, as an `asm` input or an operand. It
-makes no code. Of a slice, it is the address of its first element:
+`a`, gives the address as a `u64` where the position expects a `u64` or
+gives no type, as an `asm` input or an operand. It makes no code. Of a
+slice, it is the address of its first element:
 
 ```wyst
 struct Message {
@@ -509,10 +533,11 @@ and the address, so `const next = load(@link.next)` loads it one time.
 gives. With `.None`, as in `load(@link.next) == .None`, they read only the
 word.
 
-A module constant of an `Option` of an address, a value other than
-`.None` in a constant table or as the first value of a module variable,
-`#[big_endian]` and `#[below(n)]` before such a field, and an `asm` input
-or output of it are not implemented now.
+A module constant of an `Option` of an address is not implemented now, as
+[Option constants and variables](/docs/options/#option-constants-and-variables)
+gives. A value other than `.None` in a constant table or as the first
+value of a module variable, `#[big_endian]` and `#[below(n)]` before such
+a field, and an `asm` input or output of it are also not implemented now.
 
 Memory and a module variable never hold a slice or the
 [address of a register map](/docs/registers/#addresses-of-register-maps).
@@ -526,7 +551,10 @@ A field of a plain struct, also as the element of an array field, can
 hold the address of a record of the same struct, also in an `Option`.
 The address is one word, so the layout of the struct does not need its
 own layout. Thus the records of one struct make a list, or a tree with a
-field such as `children: [2]Option<@var Node>`.
+field such as `children: [2]Option<@var Node>`. A struct that holds a
+`string` cannot hold such an address, because no address type has a
+target that holds a `string`, as
+[Constant tables](/docs/constants-and-variables/#constant-tables) gives.
 
 A local `var` of an `Option` of an address goes along a list. An
 assignment gives it the next link, as in `current = load(@record.next)`.
@@ -584,9 +612,46 @@ address, as [Read-only addresses](#read-only-addresses) gives. Thus in
 list takes `@List`. Each `load` of a link asserts its address, so a list
 is only in memory that hostile code cannot write.
 
-A local `var` of an address that is not in an `Option` is not implemented
-now, as [Locals](/docs/constants-and-variables/#locals) gives. Put the
-address in an `Option`, as `remove` does with `.Some(first)`.
+A local `var` of an address that is not in an `Option` is one register,
+the address. An assignment gives it another address of the same type, as
+in `at = load(@at.link)`, and each `load` and `store` through the `var`
+uses the address that the last assignment gave:
+
+```wyst
+struct Record {
+  value: u64
+  link: @var Record
+}
+
+fn walk(first: @var Record, steps: u64) -> u64 {
+  var at: @var Record = first
+
+  for _ in 0 ..< steps {
+    at = load(@at.link)
+  }
+
+  return load(@at.value)
+}
+```
+
+A local `var` of `@var T` takes only an `@var T`:
+
+```wyst fails
+struct Record {
+  value: u64
+}
+
+fn pick(first: @var Record, other: @Record) -> u64 {
+  var at: @var Record = first
+  at = other
+
+  return load(@at.value)
+}
+```
+
+```text
+main.wyst:7:8: error: expected @var Record, found @Record
+```
 
 ## Places
 
@@ -785,12 +850,12 @@ array with no length, which is never a value, so a type `[]T` without `@`
 is an error.
 
 `@a[x ..< y]` gives the slice of the elements of `a` from `x` up to, but
-not including, `y`. `a` is the address of an array `[N]T`, a slice local
-or parameter, or a [`string`](/docs/values/#strings) local, parameter, or
-literal. `@a[..< y]` starts at 0, and `@a[x ..]` ends at the end of `a`:
-`N`, or the length of the slice or of the string. `x` and `y` are `uN`
-values, as an index is. `len(s)` gives the length of the slice local or
-parameter `s`, a `u64`, and `@s[i]` is the address of element `i`:
+not including, `y`. `a` is the address of an array `[N]T`, a slice, or a
+[`string`](/docs/values/#strings). `@a[..< y]` starts at 0, and
+`@a[x ..]` ends at the end of `a`: `N`, or the length of the slice or of
+the string. `x` and `y` are `uN` values, as an index is. `len(s)` gives
+the length of the slice `s`, a `u64`, and `@s[i]` is the address of
+element `i`:
 
 ```wyst
 struct Buffer {
@@ -822,9 +887,49 @@ length of `a`, and that `i` is less than `len(s)`.
 loads each element of `s`, as [Control flow](/docs/control-flow/#for)
 shows.
 
-A slice is an address, so it is the type of a parameter, a local `const`,
-and a result, and never the type of memory, of a module constant, or of a
-module variable:
+The length of `@a[x ..< x + N]` of a local `x` and a constant `N` is `N`,
+and the length of `@a[x ..< y]` of two constants is `y - x`. A slice of
+such a constant length above 0 is the address of an array `@[N]T`, the
+address of element `x`, where the position takes the address of an
+array: a `const`, an argument, or a result of type `@[N]T`, the target of
+`store` and the address of its `load`, and the operand of `bitcast`. Thus
+one `store` copies a part of a constant length, as
+[load and store](#load-and-store) gives:
+
+```wyst
+struct Packet {
+  bytes: [64]u8
+}
+
+struct Key {
+  iv: [12]u8
+}
+
+fn take(key: @var Key, packet: @Packet, at: u64) {
+  if at > 52 { trap() }
+
+  store(@key.iv, load(@packet.bytes[at ..< at + 12]))
+}
+```
+
+A slice whose length is not a constant stays a slice:
+
+```wyst fails
+fn word(bytes: @[]u8, at: u64) -> @[4]u8 {
+  if at > len(bytes) { trap() }
+  return @bytes[at ..]
+}
+```
+
+```text
+main.wyst:3:10: error: expected @[4]u8, found @[]u8: a slice is the address of an array only when its length is a constant, as in `@a[x ..< x + N]`
+```
+
+A slice is an address, so it is the type of a parameter, a local `const`
+or `var`, a result, and the value of `.Some` of an
+[`Option`](/docs/options/#options-of-structs-and-slices) and of `.Ok` of
+a [`Result`](/docs/options/#result), and never the type of memory, of a
+module constant, or of a module variable:
 
 ```wyst fails
 struct Text {
@@ -838,6 +943,50 @@ main.wyst:2:10: error: a slice is only the type of a parameter, a local, or a re
 
 No operator takes a slice. A slice is not memory, so `@s` of a slice `s`
 is an error.
+
+A local `var` of a slice keeps the rest of the bytes, as a cursor does.
+An assignment gives it another slice, also a slice of itself:
+
+```wyst
+fn fields(bytes: @[]u8) -> u64 {
+  var rest = bytes
+  var count: u64 = 1
+
+  for len(rest) > 0 {
+    if load(@rest[0]) == ':' {
+      count += 1
+    }
+
+    rest = @rest[1 ..]
+  }
+
+  return count
+}
+```
+
+An assignment changes the length, so the checker forgets each bound of
+`len(rest)`, as [Index proofs](/docs/index-proofs/#local-variables)
+gives, and an index after it needs a new proof:
+
+```wyst fails
+fn second(bytes: @[]u8) -> u8 {
+  var rest = bytes
+  if len(rest) < 2 {
+    return 0
+  }
+
+  rest = @rest[1 ..]
+
+  return load(@rest[1])
+}
+```
+
+```text
+main.wyst:9:21: error: the checker cannot prove that the index is less than the length of `rest`
+```
+
+`for x in rest` loads the elements of the slice that `rest` holds at the
+start of the loop, so an assignment in the body does not change them.
 
 An `if` value of a slice gives the slice of the block that runs, in two
 registers, as a call does. It is `@var []T` only when each block gives an
@@ -878,22 +1027,40 @@ fn clear(bytes: @var [4]u8, all: bool) {
 main.wyst:4:11: error: `store` writes only through an `@var` address, and this is @u8
 ```
 
+A slice that is not a local or a parameter, such as the slice of a call
+in `len(f())` and `@f()[i]`, or `@a[1 ..]` in `@a[1 ..][0]`, goes to two
+new locals first, so the code computes it one time, in the order of the
+source:
+
+```wyst
+fn rest(bytes: @[16]u8) -> @[]u8 {
+  return @bytes[4 ..]
+}
+
+fn sum(bytes: @[16]u8) -> u64 {
+  return len(rest(bytes)) + widen(load(@rest(bytes)[0])) + widen(load(@bytes[1 ..][0]))
+}
+```
+
+The length of the slice of a call has the lowest value of the lengths
+that the function returns, here 12, so the compiler proves
+`@rest(bytes)[0]`. A naked function has no frame for the locals, so such
+a slice there is an error.
+
 The address and the length of a slice each use its start `x`, so `x` is a
-constant or a local. `len` and `@s[i]` take a slice local or parameter.
-These forms are not implemented now:
+constant or a local. These forms are not implemented now:
 
 - a start that is not a constant or a local, such as `@a[x + 1 ..]`;
-- `len(f())` and `@f()[i]` of a call `f()`: `const s = f()` comes first;
-- a local `var`, an `Option`, and a `match` value of a slice;
+- a `match` value of a slice;
 - a slice parameter of a naked function;
 - a slice of arrays, such as `@[][4]u8`.
 
 ## Views
 
-`bitcast(x)` of an address `@A`, or of a slice local or parameter `@[]E`,
-where the position expects an address `@B` or a slice `@[]F`, is a view:
-the same memory as another type. A view makes no code. Thus a note is a
-view of the bytes of a message:
+`bitcast(x)` of an address `@A`, or of a slice `@[]E`, where the
+position expects an address `@B` or a slice `@[]F`, is a view: the same
+memory as another type. A view makes no code. Thus a note is a view of
+the bytes of a message:
 
 ```wyst
 struct Message {
@@ -935,7 +1102,9 @@ A view can write a value at or above the limit of a
 [`#[below(n)]` field](/docs/structs/#fields-with-a-limit). Then the next
 `load` of that field traps, as when hostile code writes the value.
 
-A view `@B` of `@A` needs `size_of(B) <= size_of(A)`:
+A slice of a constant length is the address of an array there, as
+[Slices](#slices) gives, so `bitcast(@bytes[at ..< at + 8])` is a view of
+an `@[8]u8`. A view `@B` of `@A` needs `size_of(B) <= size_of(A)`:
 
 ```wyst fails
 fn third(pair: @[2]u64) -> u64 {
@@ -966,6 +1135,41 @@ fn size(bytes: @[]u8) -> u16 {
 
   const header: @Header = bitcast(bytes)
   return load(@header.size)
+}
+```
+
+A slice that is not a local or a parameter, such as `@bytes[at ..]`,
+goes to two new locals first, as for `len`. Here `at` is at most 60, so
+the slice has at least 4 bytes, and the view needs no test:
+
+```wyst
+struct Header {
+  kind: u16
+  size: u16
+}
+
+fn next_size(bytes: @[64]u8, at: u64) -> u16 {
+  if at > 60 {
+    return 0
+  }
+
+  const header: @Header = bitcast(@bytes[at ..])
+  return load(@header.size)
+}
+```
+
+A view `@[]F` of the address of an array `@A` has
+`size_of(A) / size_of(F)` elements, a constant, so an index below it
+needs no test:
+
+```wyst
+struct Block {
+  bytes: [64]u8
+}
+
+fn last(block: @Block) -> u64 {
+  const words: @[]u64 = bitcast(@block.bytes)
+  return load(@words[7])
 }
 ```
 
@@ -1005,9 +1209,8 @@ These forms are not implemented now:
 - a view as the value of an address constant or as the first value of a
   module variable, such as `bitcast(@own.lines)`: that value is `bitcast`
   of a `u64` constant, as [Address constants](#address-constants) gives;
-- a view `@[]F` of an address, such as `@[]u8` of a `@Note`;
-- `bitcast` of a slice that is not a local or a parameter, such as
-  `bitcast(@a[4 ..])`: `const s = @a[4 ..]` comes first;
+- a view `@[]F` of an address that is not the address of an array, such
+  as `@[]u8` of a `@Note`;
 - a view `@[]F` of `@[]E` whose length needs more than one shift or one
   division, such as `@[]u16` of a slice of 3-byte structs;
 - a view of a slice, or as a slice, of a struct with no fields.
@@ -1123,8 +1326,11 @@ memory where other code loads an `@var T`.
 [constant table](/docs/constants-and-variables/#constant-tables) `c`, and
 `@m.c` of a `pub` table of the imported module `m`. A table is read-only
 data, so `@c` is a read-only address, and so is each place, slice, and
-view of it. A function can take the address as `@T` and give it as its
-result, as each other address:
+view of it. No type is the address of a table that holds a `string`, as
+[Constant tables](/docs/constants-and-variables/#constant-tables) gives,
+so a function does not take or give such an address, and memory does not
+hold it. A function can take the address of another table as `@T`, and
+give it as its result, as for each other address:
 
 ```wyst
 struct Palette {
@@ -1248,7 +1454,8 @@ The `asm` blocks of a naked function, and an `asm` block that does not
 return, name physical registers, so they can read the parameters of the
 function in their registers and store through them. Thus a naked
 function, and a function with such a block, take each address and slice
-parameter as `@var`, and a `string` parameter is an error.
+parameter as `@var`, and a `string` parameter is an error. Each of these
+rules also holds in an `Option` and in a `Result`.
 
 ## load and store
 
@@ -1282,8 +1489,10 @@ fn reuse(slot: @var Slot, object: u64) {
 ```
 
 At the address of a plain struct, `store` takes a
-[struct literal](/docs/structs/#struct-literals) and writes the full
-struct: each named field, and 0 in each other byte.
+[struct literal](/docs/structs/#struct-literals), or a
+[struct value](/docs/structs/#struct-values), and writes the full
+struct: each named field, or each field of the value, and 0 in each
+other byte.
 
 ```wyst
 struct Descriptor {
@@ -1299,9 +1508,52 @@ fn give(descriptor: @var Descriptor, buffer: u64) {
 ```
 
 `load` of a whole struct gives a [struct value](/docs/structs/#struct-values)
-when each field is a `bool`, an integer, an enum without values, or a
-`#[bits]` struct. `load` of another struct, and `load` and `store` of a
-whole array, are not implemented now.
+when each field is a `bool`, an integer, an enum without values, a
+`#[bits]` struct, or a plain struct with such fields. `load` of another
+struct is not implemented now.
+
+At the address of an array `[N]T`, `store` takes `load` of the address of
+another array of N elements of type `T`, and copies it, or an array
+literal: `[]` writes 0 in each element, and a literal of N elements
+writes each element. An array is only in memory, so `load` of an array is
+only the value of such a `store`. A slice of a constant length is the
+address of an array there, as [Slices](#slices) gives. The code is a loop
+with no call:
+
+```wyst
+const iv_bytes: u64 = 12
+
+struct Key {
+  iv: [iv_bytes]u8
+  tag: [16]u8
+}
+
+fn begin(key: @var Key, iv: @[iv_bytes]u8) {
+  store(@key.iv, load(iv))
+  store(@key.tag, [])
+}
+```
+
+The two arrays have the same length:
+
+```wyst fails
+fn copy(to: @var [4]u8, from: @[5]u8) {
+  store(to, load(from))
+}
+```
+
+```text
+main.wyst:2:18: error: `store` at @var [4]u8 copies 4 elements, and @[5]u8 has 5
+```
+
+The copy writes each byte that the source holds, so it compares no value
+with a [limit](/docs/structs/#fields-with-a-limit): the copy of an array
+that holds a field with a limit is an error. Through a read-only source,
+each address is read-only, so the copy of an array that holds an `@var`
+address needs an `@var` source. The copy goes from the last byte to the
+first, so when the two arrays overlap, a target after its source gets the
+bytes that the source held before the store, and a target before its
+source can get bytes that the store wrote.
 
 A register map is not memory, so `load` and `store` do not take the
 [address of a register map](/docs/registers/#addresses-of-register-maps).

@@ -81,7 +81,7 @@ and the layout names it.
 | Section | Holds | Rule |
 | --- | --- | --- |
 | `.text` | Functions | A `code` section. |
-| `.rodata` | String literals, each one its `u64` length and then its bytes | A `rodata` section, with an alignment of at least 8. |
+| `.rodata` | The strings and the constant tables that the code uses, and each string that such a table holds, each string its `u64` length and then its bytes | A `rodata` section, with an alignment of at least 8 when it holds a string, and at least the alignment of each table in it. |
 | `.data` | Module variables | A `data` section, with an alignment of at least the largest variable. |
 | `.vectors` | The exception vector table | A `code` section, with an alignment of at least 0x800. |
 | `.name` | The functions of a line `functions m in .name`, and the functions with `#[section(.name)]` | A `code` section other than `.vectors`. |
@@ -423,6 +423,56 @@ main.wyst:9:3: error: `main.run` starts on a new stack of 32 bytes, but it can u
 `x30`, and `x19`, which keeps `before` during the call, and `tick` saves
 `x29` and `x30`. The frames are a multiple of 16 bytes, because `sp` stays
 16-byte aligned.
+
+A [call cycle](/docs/functions/#call-cycles) with a limit counts the
+frame of each function of the cycle `n` times, with the limit `n` of its
+parameter. With the same layout:
+
+```layout check
+entry main._start at 0x4008_0000
+region ram: readwrite at 0x4008_0000 size 0x0001_0000
+section .text: code in ram align 16
+section .data: data in ram after .text align 8
+symbol __stack_top: u64 = 0x4009_0000
+stack 32
+```
+
+the three frames of `walk` use 96 bytes, so the build fails:
+
+```wyst fails
+var ticks: u64 = 0
+
+#[naked]
+pub fn _start() -> never {
+  asm(top in x0 = __stack_top) {
+    add sp, x0, #0
+  }
+
+  run()
+}
+
+fn run() -> never {
+  for {
+    walk(0)
+  }
+}
+
+const levels: u64 = 3
+
+fn walk(#[below(levels)] level: u64) {
+  const before = ticks
+
+  if level < levels - 1 {
+    walk(level + 1)
+  }
+
+  ticks = before + 1
+}
+```
+
+```text
+main.wyst:9:3: error: `main.run` starts on a new stack of 32 bytes, but it can use 96 bytes with its calls, in these frames: `main.run` 0, `main.walk` 3 times 32
+```
 
 ## Symbols
 
