@@ -145,11 +145,13 @@ operands:
 - `a - b` is at most the highest value of `a` less the lowest value of
   `b`, when the checker proves that `b` is at most `a`. Else the value
   can wrap, and it has only the highest value of its type;
-- `x % n` is less than `n` and at most `x`, so one of the two needs a
-  highest value;
+- `x % n` is at most `x`, and it is less than `n` when the lowest value
+  of `n` is at least 1, as after `if n == 0 { return }`, because `x % 0`
+  is `x`. Thus `x` needs a highest value, or `n` a highest value and the
+  lowest value 1;
 - `x / n` is at most the highest value of `x` divided by a constant `n`.
-  When `n` is not a constant, it can be 1, so `x / n` is at most the
-  highest value of `x`. A divisor of 0 traps;
+  When `n` is not a constant, it can be 1, and `x / 0` is 0, so `x / n` is
+  at most the highest value of `x`;
 - `x >> k` is at most the highest value of `x` shifted right by a
   constant `k`;
 - `a << k` is at most the highest value of `a` shifted left by a constant
