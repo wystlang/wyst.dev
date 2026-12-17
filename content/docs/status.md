@@ -1,182 +1,33 @@
 ---
 title: Status
-summary: What the compiler implements now, and the grammar that waits for a user.
+summary: What the compiler supports and how to work around current limits.
 ---
 
-Wyst grows mainly when its one user, a new kernel, needs a feature. Thus the
-grammar has forms that the compiler does not implement now. The compiler
-refuses such a form with an error that names the form and says "not
-implemented now", such as ``error: `goto` is not implemented now``, and
-these pages say "not implemented now" for it.
-This page lists both sides.
+The [grammar](/docs/syntax/) includes forms that the compiler does not
+implement yet. For these forms, the compiler names the feature and says
+"not implemented now", as in ``error: `goto` is not implemented now``.
+See [Not implemented now](#not-implemented-now) for alternatives.
 
 ## Implemented now
 
-- Modules, imports with aliases, `pub` functions, constants, plain
-  structs, and system registers.
-- The value types `bool`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`,
-  and `i64`, and `never`.
-- `string` parameters, local constants, results, `if` and `match` values,
-  module constants, and elements and fields of constant tables, and
-  `len(s)`, `@s[i]`, and the slices `@s[x ..< y]`, `@s[..< y]`, and
-  `@s[x ..]` of a `string` local, parameter, constant, or literal, with a
-  proof of the index and of the slice, which are read-only, and one copy
-  of equal string literals in `.rodata`.
-- Character literals, such as `'q'`, which are integer literals with the
-  value of one byte.
-- Module constants, `static_assert`, module variables, local constants,
-  `=` and the compound assignments, such as `+=` and `<<=`, and `_ = v`,
-  which drops a value.
-- The operators `+`, `-`, `*`, `/` and `%` by a constant, `&`, `|`, `^`,
-  `<<`, `>>`, unary `-`, `~`, `!`, `&&`, `||`, and the six comparisons.
-  `==` and `!=` also compare two values of an enum, also with values, two
-  addresses of one target type, and two `Option` values.
-- Functions with up to 8 parameters in 8 registers, value, struct,
-  `Option`, and `Result` results, `never`, and `#[inline]`. A struct
-  value takes one register for each field, but a field that is a plain
-  struct takes the registers of its own fields. A struct with no fields
-  takes no register. A call result is an operand, an argument, or the value of an
-  assignment.
-- `if` with `else` and `else if`, `match` on an integer, an enum, or an
-  enum with values, with `.V(v)` patterns, `if`
-  and `match` as values, also of an `Option`, of a `Result`, of an
-  enum with values, and of a struct value,
-  `for` in five forms, with `..<` and `..=`
-  ranges and over a slice or an array, `break`, `continue`, and `return`.
-- `Option` results, parameters, local constants, and local `var`s of a
-  value type, an enum, a `#[bits]` struct, an address, a slice, a
-  `string`, or a struct value of at most 7 registers, module constants of
-  an `Option` of a value type, an enum without values, a `#[bits]`
-  struct, or a `string`, `Option` fields, other memory, and module
-  variables of a `bool`, an integer, an enum without values, a `#[bits]`
-  struct, or an address, `Option` fields and other memory of a struct
-  value, with `load` and `store`, `else` unwrap, also as
-  `return value else { ... }` and `var x = value else { ... }`, `?`, also
-  as `var x = value?`, `undo` blocks, which run before each return of
-  `.None`, `match` with `.Some(v)` and `.None`, also in one arm, `==` and
-  `!=`, and the check that each path reads an `Option`.
-- `Result<T, E>` results, parameters, and local constants, where `T` is a
-  type that `Option` takes and `E` is an enum without values, with
-  `.Ok(v)` and `.Err(e)`, `else` unwrap, `?`, which returns `.Err(e)` from
-  a function with a `Result` result of the same error type, `match` with
-  `.Ok(v)` and `.Err(e)`, and the check that each path reads a `Result`.
-- Linear `#[bits]` structs and linear structs with no fields, which only
-  the declaring module makes with a literal and consumes, `xfer`
-  parameters, which take a linear value, parameters that lend it, and
-  `undo` blocks that give it away. Each path gives a linear value away,
-  also a path that ends at a call of a `never` function other than `trap`
-  or in an `asm -> never` block.
-- Plain structs, struct values and structs with no fields as the type of
-  parameters, local constants, and results, local `var`s of struct
-  values, struct values in an `Option`, in a `Result`, and in a field of
-  a struct value, struct literals, field reads, `load` of a struct value,
-  `size_of`, `field_offset`, address types, address constants, also `pub`,
-  local `var`s of an address, address and slice results of `pub`
-  functions, places, `load`, `store`,
-  `store` of a struct literal with nested literals, struct values, and
-  array literals, and of a struct value,
-  `store` at an array of `load` of another array, which copies it, and of
-  an array literal, also `[]`, which writes 0 in each element, `bitcast`,
-  `widen`, and `truncate`.
-- Read-only and writable addresses: `@T` and `@var T`, also of arrays and
-  slices, in fields, and in an `Option`, the conversion of `@var` to `@`,
-  read-only through each address that a read-only address reaches, and
-  the checks that `store`, an `asm` line that stores, and `bitcast` to a
-  `u64` take only an `@var`, and that a naked function, and a function
-  with an `asm` block that does not return, take each address and slice
-  parameter as `@var` and refuse a `string` parameter, each also in an
-  `Option` or a `Result`.
-- `bitcast` of a `u64` to an address, with the checks that a function makes
-  only the address of a type of its module, that a function of `.el0`
-  makes only the address of a register map of its module, and that the
-  memory of an address constant is in no region of the layout.
-- `bitcast` of an `@var` address of memory or of an `@var` slice to a
-  `u64`, also as an `asm` input or an operand, and views: `bitcast` of an
-  address or a slice as an address or a slice of another type that holds
-  no address, with the access of its operand and the proof that the view
-  is in the memory, and a view `@[]F` of the address of an array, with
-  the length that the array gives.
-- Addresses in memory: fields of plain structs and module variables of
-  type `@T`, `@var T`, or an `Option` of one, where `T` is an integer or a
-  plain struct, also the struct of the field, so the records of one struct
-  make a list, with `load`, `store`, and assignments, `match`, `else`,
-  `?`, `==`, and `!=` on an `Option` of an address.
-- Constant tables of an array or a plain struct type, with array literals,
-  also `[]`, and struct literals, `@c` of a table, and the check that no
-  `store` writes through the address of a table, also in a function that
-  takes it.
-- `#[file("path")]` before a `string` module constant or a constant table
-  of type `[N]u8`, which gives the bytes of a file below the root as its
-  value.
-- Slices `@[]T` as the type of parameters, local constants and variables,
-  results, `if` values, and the value of `Some` and of `Ok`, `@a[x ..< y]`,
-  `@a[..< y]`, and `@a[x ..]` of an array address or a slice, `len`,
-  `@s[i]`, `for x in s`, and the check that no `store` writes through a
-  slice of a table. A slice of a constant length `N`, such as
-  `@a[x ..< x + N]`, is the address of an array `@[N]T` where the
-  position takes one.
-- `#[big_endian]` fields of plain structs and `#[big_endian]` registers.
-- `#[below(n)]` fields of plain structs: a load traps on a value that is
-  not below `n`, or runs its `else` block, and a store needs a proof of
-  its value.
-- `#[below(n)]` parameters, whose arguments need a proof that they are
-  below `n`, and call cycles in which each call gives the parameter with
-  a limit of the callee that of the caller plus a constant, which the
-  stack check counts `n` times.
-- `#[packed]` plain structs: no padding, the alignment 1, and one access
-  for each `load` and `store` of a field.
-- `bool` fields of plain structs and other memory of a `bool`: one byte,
-  in which each value other than 0 is `true`.
-- Index proofs from constants, masks and other operators, differences in
-  order, the highest values of types, field widths, loads of fields with
-  a limit, range loops, conditions, also of `for cond {}` and on a local
-  `var` until an assignment, `match` arms, `if` and `match` values, calls,
-  writes, and the first value and the assignments of a local `var`, the
-  proofs of slices from bounds against a local and lowest values, and the
-  lowest values of the lengths of slice results.
-- Enums as the type of bit fields, constants, parameters, locals, local
-  `var`s, results, and fields of plain structs, `pub` enums, enums with
-  values as the type of parameters, locals, local `var`s, results, and
-  memory, `#[bits]` structs as the type
-  of constants, parameters, locals, local `var`s, results, and fields of
-  plain structs, with field values at run time, which take only a value of
-  the struct type, and `bitcast` of an integer or of another `#[bits]`
-  struct of the backing type to one, register maps, `pub`
-  register maps as the type of a device of another module, register banks, devices, arrays of devices,
-  addresses of register maps as the type of parameters, locals, and
-  results, with `@d`, `@d[i]`, and `bitcast`, and the register accesses
-  at such an address,
-  system registers, offsets and bit positions that the compiler computes,
-  locals that keep a register snapshot, and `modify` of a register.
-- Values that the code reads more than one time, computed one time, in
-  the order of the source, also with a call or a register read: the
-  address of a `load` of an `Option`, of an enum with values, or of a
-  struct, as in `load(@column(slot).back)`, `len(f())`, `@f()[i]`, and a
-  slice of the slice or the `string` of a call, `@a[1 ..][0]`, `bitcast`
-  of such a slice, the field of the struct of a call, as in `f().x`, the
-  register accesses at the address of a call, as in `f().R.read()`, and a
-  call in the index of a device or of a bank, also a register read in an
-  index of `modify`.
-- Checked `asm` blocks, with inputs, address inputs whose memory
-  operands name a path of fields, with the proof that each access is in
-  the place that it names, the proof of the alignment of exclusive,
-  atomic, load-acquire, and store-release lines, the checks that the
-  address does not go out of the block, and the check that no line stores
-  through the address of a table or of a byte of a string, or into a
-  place that holds an address, outputs as values, `Option` outputs, and
-  blocks that do not return, which an inline function cannot have.
-- Naked functions with parameters, the check that a function that runs
-  with no stack uses none, the check that each function that starts on a
-  new stack fits in the `stack` of the layout, `#[el2]` functions, code
-  addresses, the exception vector table, function sections, function
-  symbols of a layout, the section of an inline function, which is the
-  section of its module, the check
-  that no call crosses the boundary of `.el0`, the checks that the entry
-  of the layout, an entry of the vector table, and an `#[el2]` function
-  are not in `.el0`, and semihosting.
-- Implementation-defined system registers, by their encoding and the
-  lowest EL that can access them.
-- `wync build` and `wync fmt`.
+Look up a [keyword, builtin or attribute](/docs/words/) to see where you
+can use it. The language tour gives the rules and examples.
+
+- Organize code in [modules](/docs/modules/). Declare
+  [constants, tables and variables](/docs/constants-and-variables/).
+  See [values](/docs/values/) and [operators](/docs/operators/) for expressions.
+- Write [functions](/docs/functions/) with [branches and loops](/docs/control-flow/).
+  Handle [`Option` and `Result`](/docs/options/) and track
+  [linear values](/docs/functions/#linear-values).
+- Define [plain structs](/docs/structs/) or [enums and bit structs](/docs/enums-and-bit-structs/).
+  Read and write memory with [addresses and slices](/docs/addresses/).
+  Use [index proofs](/docs/index-proofs/) to keep accesses in bounds.
+- Access [devices and register banks](/docs/registers/) and
+  [system registers](/docs/system-registers/). Write [checked assembly](/docs/assembly/)
+  and set up [boot, stacks and exception handlers](/docs/boot-and-exceptions/).
+- [Build](/docs/compiler/) and [format](/docs/formatting/) a program.
+  See [layout files](/docs/layout-files/), [code generation](/docs/code-generation/)
+  and [ELF output](/docs/elf-output/) for the image and its instructions.
 
 ## Not implemented now
 
