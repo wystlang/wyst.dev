@@ -514,7 +514,7 @@ fn map() -> Option<u64> {
 ```
 
 ```text
-main.wyst:26:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away
+main.wyst:26:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away at main.wyst:24:13
 ```
 
 A block that only lends the value or reads a field of it gives the same
@@ -553,7 +553,7 @@ fn map() -> Option<u64> {
 ```
 
 ```text
-main.wyst:22:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away
+main.wyst:22:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away at main.wyst:20:38
 ```
 
 `undo` in a block of an `if` or `match` value is not implemented now.
