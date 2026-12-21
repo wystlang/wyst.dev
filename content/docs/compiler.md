@@ -101,6 +101,15 @@ The build stops at the first error and prints one line to standard error:
 The exit status is 0 for success, 1 for an error, and 2 for incorrect
 arguments.
 
+For a [linear value](/docs/functions/#linear-values) used after a move, the
+first position identifies the invalid use. The last position gives the
+move relative to the module root. In this example, `held` moved on line
+15. The call on line 16 cannot use it again.
+
+```text
+main.wyst:16:10: error: linear local `held` is used after a path gave it away at main.wyst:15:15
+```
+
 ## Symbols
 
 The ELF file has a symbol table, so a disassembler shows the names of the

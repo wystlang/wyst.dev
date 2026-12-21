@@ -548,8 +548,12 @@ fn handle(raise: bool) -> Option<u8> {
 main.wyst:20:21: error: this path drops the linear value of an earlier argument of a call, which the call takes only after its last argument
 ```
 
-A use after `xfer` is an error, also when only one path gave the value
-away:
+A use after `xfer` is an error even when only one path gave the value
+away. The error points to the use, then to the name in the earlier
+transfer. If several transfers can reach the use, the checker shows the
+first in source order. A call that lends the value leaves it available.
+In this example the first call takes `interrupt` on line 16 and the
+second tries to use it on line 17.
 
 ```wyst fails
 #[bits]
@@ -573,7 +577,7 @@ fn handle() {
 ```
 
 ```text
-main.wyst:17:12: error: linear local `interrupt` is used after a path gave it away
+main.wyst:17:12: error: linear local `interrupt` is used after a path gave it away at main.wyst:16:12
 ```
 
 `.Some(v)` gives the value away, as in `return .Some(v)`. An argument of
@@ -740,7 +744,7 @@ fn update() {
 ```
 
 ```text
-main.wyst:16:10: error: linear local `held` is used after a path gave it away
+main.wyst:16:10: error: linear local `held` is used after a path gave it away at main.wyst:15:15
 ```
 
 The callee uses the value for the call. When a path reaches the call,
