@@ -46,9 +46,9 @@ a `DATA` value that is not a `u8`.
 - **Indexes are proved.** The compiler proves that each array index is in
   range before the program runs. There is no bounds check at run time and
   no unchecked index. See [Index proofs](/docs/index-proofs/).
-- **Assembly is checked.** Each line of an `asm` block is one A64
-  instruction, which the compiler checks against tables from the Arm
-  specification. Its inputs and outputs have Wyst types. See
+- **Assembly is checked.** The compiler checks each A64 instruction
+  in an `asm` block against tables from the Arm specification, also
+  when a group repeats. Its inputs and outputs have Wyst types. See
   [Assembly](/docs/assembly/).
 - **Cost stays visible.** The compiler keeps each call, branch, and device
   or system register access that the source has. It computes operators on

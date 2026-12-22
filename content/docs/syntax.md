@@ -48,11 +48,24 @@ rest of the token follows.
 A token of digits and then a letter, such as `16K`, is a variant name. It
 is valid only after `.` and as a variant of an enum.
 
-The body of an `asm` block is not Wyst. Each line of the body, up to the
-first `}` that is not in a comment and closes no `{` of its line, is one
-assembly line, and `//` starts a comment. Outside a comment, a `{` starts a
-list of registers, such as `{ v0.4s, v1.4s }`, which a `}` of the same line
-ends.
+In an `asm` block, `for` at the start of a line opens a repeated group.
+Its head uses the tokens of Wyst. Each instruction takes one line.
+A `//` starts a comment. A `{` in an instruction starts a register list,
+such as `{ v0.4s, v1.4s }`, which ends on the same line. Outside a
+comment or list, `}` ends the group or the block.
+
+For example, this [group](/docs/assembly/#repeated-lines) gives two
+instructions.
+
+```wyst
+fn pause() {
+  asm {
+    for i in 0 ..< 2 {
+      yield
+    }
+  }
+}
+```
 
 ## Files and declarations
 
@@ -142,7 +155,8 @@ Primary <- Integer / String / Name / '.' VName / '(' Expr ')'
          / '{' (Name '=' Expr)* '}' / '[' List(Expr)? ']'
          / If / Match / Asm
 
-Asm     <- 'asm' ('(' List(AsmArg) ')')? ('->' AsmOut)? '{' line* '}'
+Asm     <- 'asm' ('(' List(AsmArg) ')')? ('->' AsmOut)? '{' AsmItem* '}'
+AsmItem <- 'for' Name 'in' Expr '..<' Expr '{' AsmItem* '}' / line
 AsmArg  <- 'scratch'? Name (':' Type)? ('in' Register)? ('=' Expr)?
 AsmOut  <- AsmArg / '(' List(AsmArg) ')'
 ```

@@ -29,6 +29,20 @@ can use it. The language tour gives the rules and examples.
   See [layout files](/docs/layout-files/), [code generation](/docs/code-generation/)
   and [ELF output](/docs/elf-output/) for the image and its instructions.
 
+You can [repeat lines of assembly](/docs/assembly/#repeated-lines) with
+constant bounds. The compiler emits these three instructions with
+immediates 1, 2 and 3.
+
+```wyst
+fn calls() {
+  asm {
+    for i in 1 ..< 4 {
+      svc #i
+    }
+  }
+}
+```
+
 ## Not implemented now
 
 These forms are in the grammar or the design. Each one enters mainly when the
