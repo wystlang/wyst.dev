@@ -724,7 +724,7 @@ fn clear(table: @[8]u64, slot: Slot) {
 ```
 
 ```text
-main.wyst:6:16: error: the checker cannot prove that the index is less than 8
+main.wyst:6:16: error: the index must be less than 8, but the checker proved no tighter bound than the type allows
 ```
 
 `slot.index & 7` is at most 7, so it proves the index. A field that is

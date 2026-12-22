@@ -514,7 +514,7 @@ fn map() -> Option<u64> {
 ```
 
 ```text
-main.wyst:26:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away
+main.wyst:26:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away at main.wyst:24:13
 ```
 
 A block that only lends the value or reads a field of it gives the same
@@ -553,7 +553,7 @@ fn map() -> Option<u64> {
 ```
 
 ```text
-main.wyst:22:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away
+main.wyst:22:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away at main.wyst:20:38
 ```
 
 `undo` in a block of an `if` or `match` value is not implemented now.
@@ -1087,7 +1087,7 @@ fn read() -> u64 {
 ```
 
 ```text
-main.wyst:7:15: error: the checker cannot prove that this value is less than 4
+main.wyst:7:15: error: the checker cannot prove that this value is less than 4 (the index must be less than 4, but the checker proved no tighter bound than the type allows)
 ```
 
 A module variable of an `Option` of an address is one word, and its first

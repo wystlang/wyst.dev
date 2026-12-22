@@ -395,7 +395,7 @@ fn last() -> u8 {
 ```
 
 ```text
-main.wyst:2:24: error: the checker cannot prove that the index is less than 5
+main.wyst:2:24: error: the index must be less than 5, but the checker proved no tighter bound than index <= 5
 ```
 
 A string is read-only data, as a
