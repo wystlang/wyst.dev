@@ -59,11 +59,14 @@ static_assert(key == 0x6750_3134)
 A token of digits and then a letter, such as `16K`, is a variant name. It
 is valid only after `.` and as a variant of an enum.
 
-In an `asm` block, `for` at the start of a line opens a repeated group.
-Its head uses the tokens of Wyst. Each instruction takes one line.
-A `//` starts a comment. A `{` in an instruction starts a register list,
-such as `{ v0.4s, v1.4s }`, which ends on the same line. Outside a
-comment or list, `}` ends the group or the block.
+In an `asm` block, `for` at the start of an instruction opens a repeated
+group, and the head of the group uses the tokens of Wyst. An instruction
+starts at the start of a line, after a `{` that opens the block or a
+group, or after the `}` of a group. It ends at the end of its line or at
+a `}` outside a comment and a register list. A `//` starts a comment. A
+`{` in an instruction starts a register list, such as `{ v0.4s, v1.4s }`,
+which a `}` of the same line ends. Outside a comment or a list, `}` ends
+the group or the block.
 
 For example, this [group](/docs/assembly/#repeated-lines) gives two
 instructions.

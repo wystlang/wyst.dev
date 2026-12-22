@@ -149,8 +149,9 @@ reader scans by column.
   code. The exception is a comment above an import: it moves with the
   import when the imports are sorted. A comment above the first import
   stays at the top of the file.
-- The formatter keeps the text of each instruction in `asm`. It formats
-  the head of a repeated group and indents its body one more level.
+- Each line of an `asm` body is one level in, and the text of each
+  instruction does not change. The formatter formats the head of a
+  repeated group and indents the body of the group one more level.
 - Integers, characters, strings, and variant names keep their spelling,
   such as `0x0110_0000`, `'\n'`, and `16K`. Parentheses stay as written.
 

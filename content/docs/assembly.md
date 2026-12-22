@@ -418,7 +418,10 @@ fn sum(m: @[4]u64) -> u64 {
 ```
 
 The index is a constant. You can use it in an immediate, an offset or a
-register number such as `v[i].16b` or `x[i]`. You cannot write it. Each
+register number such as `v[i].16b` or `x[i]`. You cannot write it. Its
+name cannot be a builtin name, a register name, an operand name or the
+index of an enclosing group. An expression with the index is a constant
+`u64`, so a negative value, as in `#-8 * i`, is not implemented now. Each
 copy must fit the instruction and obey the register and memory rules.
 The compiler adds no instructions between copies, so you can pass the
 carry flag from one copy to the next. Groups can nest. The sum of
