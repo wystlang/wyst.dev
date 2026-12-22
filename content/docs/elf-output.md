@@ -35,7 +35,10 @@ format of the unit. `.debug_line` maps instruction addresses to source
 lines and byte columns. Both start at 1. An inline copy uses the source
 of the function that the compiler copied.
 
-The file name is relative to the module root. For example, save this
+The file name is the path of the file of the module below the root
+directory, with `/` between the names. A file outside the root directory
+has its module path as its name, and LLDB finds it only through
+`target.source-map`. For example, save this
 entry as `boot.wyst` and build it with a layout that starts at
 `boot._start`.
 
@@ -45,9 +48,8 @@ pub fn _start() -> never {
 }
 ```
 
-Start LLDB in the source root with the ELF of the run. For a module in
-a target directory, add that directory to the source search path. This
-command sets a breakpoint on the instruction for `trap()`.
+Start LLDB in the root directory with the ELF of the run. This command
+sets a breakpoint on the instruction for `trap()`.
 
 ```text
 (lldb) breakpoint set -f boot.wyst -l 2

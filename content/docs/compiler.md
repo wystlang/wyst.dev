@@ -120,8 +120,8 @@ main.wyst:4:18: error: the index must be less than 4, but the checker proved no 
 
 For a [linear value](/docs/functions/#linear-values) used after a move, the
 first position identifies the invalid use. The last position gives the
-move relative to the module root. In this example, `held` moved on line
-15. The call on line 16 cannot use it again.
+move. Its file name is the module path with `/` between the names. In this
+example, `held` moved on line 15. The call on line 16 cannot use it again.
 
 ```text
 main.wyst:16:10: error: linear local `held` is used after a path gave it away at main.wyst:15:15
