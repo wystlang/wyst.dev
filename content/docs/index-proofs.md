@@ -18,6 +18,33 @@ the amount `k` of `a << k` or `a >> k` is not a constant, the compiler
 proves in the same way that `k` is less than the width of `a`. See
 [Operators](/docs/operators/#bits).
 
+## Read an index error
+
+An array of four elements has indexes 0 through 3. The guard below lets
+`count` be 5, so the last pass can use index 4. The error gives the
+exclusive limit of the array and the inclusive upper bound of the index.
+
+```wyst fails
+fn clear(table: @var [4]u64, size: @u64) {
+  const count = load(size)
+  if count > 5 {
+    return
+  }
+
+  for i in 0 ..< count {
+    store(@table[i], 0)
+  }
+}
+```
+
+```text
+main.wyst:8:18: error: the index must be less than 4, but the checker proved no tighter bound than index <= 4
+```
+
+Change the guard to `if count > 4 { return }`. Then the last index is
+at most 3. When the checker has no number for the index, the error says
+that it proved no tighter bound than the type allows.
+
 ## What the checker knows
 
 The checker knows the highest value of:
@@ -234,7 +261,7 @@ fn clear(table: @var [8]u64, a: u64, b: u64) {
 ```
 
 ```text
-main.wyst:3:20: error: the checker cannot prove that the index is less than 8
+main.wyst:3:20: error: the index must be less than 8, but the checker proved no tighter bound than the type allows
 ```
 
 `%` proves an index into an array of any length, also when the length is
@@ -272,7 +299,7 @@ fn mark(table: @[4]u64, page: u64) {
 ```
 
 ```text
-main.wyst:2:21: error: the checker cannot prove that the index is less than 4
+main.wyst:2:21: error: the index must be less than 4, but the checker proved no tighter bound than the type allows
 ```
 
 ## Conditions
@@ -372,7 +399,7 @@ fn mark(table: @[4]u64, cursor: @u64, all: bool) {
 ```
 
 ```text
-main.wyst:4:18: error: the checker cannot prove that the index is less than 4
+main.wyst:4:18: error: the index must be less than 4, but the checker proved no tighter bound than the type allows
 ```
 
 Without the condition, a load of a `u64` has no highest value:
@@ -385,7 +412,7 @@ fn mark(table: @[4]u64, cursor: @u64) {
 ```
 
 ```text
-main.wyst:3:16: error: the checker cannot prove that the index is less than 4
+main.wyst:3:16: error: the index must be less than 4, but the checker proved no tighter bound than the type allows
 ```
 
 ## match
@@ -435,7 +462,7 @@ fn reset(table: @var [slots]u64) {
 ```
 
 ```text
-main.wyst:12:16: error: the checker cannot prove that this argument is less than 8
+main.wyst:12:16: error: the checker cannot prove that this argument is less than 8 (the index must be less than 8, but the checker proved no tighter bound than the type allows)
 ```
 
 The calls in the loop pass `i`, which is at most 7. The last call passes
@@ -465,27 +492,25 @@ fn record(table: @var [4]u64) {
 ```
 
 ```text
-main.wyst:5:15: error: the checker cannot prove that this value is less than 4
+main.wyst:5:15: error: the checker cannot prove that this value is less than 4 (the index must be less than 4, but the checker proved no tighter bound than the type allows)
 ```
 
 When the end `n` of `for i in a ..< n` is a parameter, a module
 variable, or a local `var` of a `uN`, the checker proves in the same way
 that `n` is at most the length of the array. For an array of 8, a call
-that passes 9 as `n` gives the error
-`the checker cannot prove that this argument is less than 9`. A first
-value, a write, or an assignment of 9 gives the error
-`the checker cannot prove that this value is less than 9`.
-For `for i in a ..= n`, `n` must be less than the length, so a call that
-passes 8 gives the error
-`the checker cannot prove that this argument is less than 8`.
+that passes 9 as `n` fails. The message gives both limits. The
+argument must be less than 9 and the index must be less than 8.
+The same limits apply to a first value, a write or an assignment.
+For `for i in a ..= n`, both the argument and the index must be less
+than 8.
 
 No code calls the entry or a naked function, so their parameters have no
 proof. A parameter of fewer than 64 bits of them, such as a `u8`, is not
 implemented now, as [Parameters](/docs/boot-and-exceptions/#parameters)
 gives, so a parameter of them that gives an index is a `u64`, which gives
 no number. When an index gets its value from such a parameter, the error
-is at the index. For an array of 8, the error is
-`the checker cannot prove that the index is less than 8`.
+is at the index. It gives the length of the array and says that the
+checker proved no tighter bound than the type allows.
 
 ## Results
 
@@ -536,7 +561,7 @@ fn mark(table: @[4]u64) {
 ```
 
 ```text
-main.wyst:6:16: error: the checker cannot prove that the index is less than 4
+main.wyst:6:16: error: the index must be less than 4, but the checker proved no tighter bound than the type allows
 ```
 
 The checker finds the result of each function after the functions that
@@ -557,7 +582,7 @@ fn mark(table: @[4]u64) {
 ```
 
 ```text
-main.wyst:7:16: error: the checker cannot prove that the index is less than 4
+main.wyst:7:16: error: the index must be less than 4, but the checker proved no tighter bound than the type allows
 ```
 
 The checker infers the lowest value of the length of a slice result in
@@ -626,7 +651,7 @@ fn mark(table: @var [8]u64, start: u64) {
 ```
 
 ```text
-main.wyst:4:5: error: the checker cannot prove that this value is less than 8
+main.wyst:4:5: error: the checker cannot prove that this value is less than 8 (the index must be less than 8, but the checker proved no tighter bound than the type allows)
 ```
 
 After an `if` or a `match`, the `var` has no bound from before the
@@ -678,7 +703,7 @@ fn mark(table: @var [8]u64, start: u64, count: u64) {
 ```
 
 ```text
-main.wyst:9:7: error: the checker cannot prove that this value is less than 8
+main.wyst:9:7: error: the checker cannot prove that this value is less than 8 (the index must be less than 8, but the checker proved no tighter bound than the type allows)
 ```
 
 An `undo` block runs at a later return, and an assignment before that
@@ -730,7 +755,7 @@ fn mark(table: @var [8]u64, count: u64) {
 ```
 
 ```text
-main.wyst:6:5: error: the checker cannot prove that this value is less than 8
+main.wyst:6:5: error: the checker cannot prove that this value is less than 8 (the index must be less than 8, but the checker proved no tighter bound than the type allows)
 ```
 
 When a call passes a local `var`, the argument gets the proof of the
@@ -1076,5 +1101,5 @@ fn sum() -> u64 {
 ```
 
 ```text
-main.wyst:5:33: error: the checker cannot prove that the index is less than 4
+main.wyst:5:33: error: the index must be less than 4, but the checker proved no tighter bound than index <= 4
 ```

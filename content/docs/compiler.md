@@ -101,6 +101,23 @@ The build stops at the first error and prints one line to standard error:
 The exit status is 0 for success, 1 for an error, and 2 for incorrect
 arguments.
 
+For an [array index](/docs/index-proofs/#read-an-index-error), the
+error gives the required limit and the bound at the use. Here `i` can
+be 4. The table ends at index 3.
+
+```wyst fails
+fn clear(table: @var [4]u64, cursor: @u64) {
+  const i = load(cursor)
+  if i <= 4 {
+    store(@table[i], 0)
+  }
+}
+```
+
+```text
+main.wyst:4:18: error: the index must be less than 4, but the checker proved no tighter bound than index <= 4
+```
+
 For a [linear value](/docs/functions/#linear-values) used after a move, the
 first position identifies the invalid use. The last position gives the
 move relative to the module root. In this example, `held` moved on line
