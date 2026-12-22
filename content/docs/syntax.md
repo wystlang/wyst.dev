@@ -31,7 +31,7 @@ VName    <- Name / [0-9] [0-9_]* [A-Za-z] [A-Za-z0-9_]*   // a variant name, suc
 Integer  <- [0-9] [0-9_]*
           / '0x' '_'* [0-9A-Fa-f] [0-9A-Fa-f_]*
           / '0b' '_'* [01] [01_]*
-          / "'" (char / '\' [nrt0\\'] / '\x' hex hex) "'"   // one byte, such as 'q'
+          / "'" (char / '\' [nrt0\\'] / '\x' hex hex)+ "'"  // one to eight bytes
 String   <- '"' (char / '\' [nrt0\\"] / '\x' hex hex)* '"'
 Comment  <- '//' to the end of the line
 Register <- an A64 register name from the A64 tables
@@ -45,14 +45,41 @@ entry. `<` and `>` around type arguments are not operators. Where type
 arguments close, the first `>` of `>>`, `>=`, or `>>=` closes them, and the
 rest of the token follows.
 
+A character literal gives an integer. It holds one to eight bytes.
+Each character gives its UTF-8 bytes. Each escape gives one byte.
+Use the escapes of a string, with `\'` in place of `\"`. The first
+byte is the most significant, so `'gP14'` gives `0x6750_3134`.
+
+```wyst
+const key: u32 = 'gP14'
+
+static_assert(key == 0x6750_3134)
+```
+
 A token of digits and then a letter, such as `16K`, is a variant name. It
 is valid only after `.` and as a variant of an enum.
 
-The body of an `asm` block is not Wyst. Each line of the body, up to the
-first `}` that is not in a comment and closes no `{` of its line, is one
-assembly line, and `//` starts a comment. Outside a comment, a `{` starts a
-list of registers, such as `{ v0.4s, v1.4s }`, which a `}` of the same line
-ends.
+In an `asm` block, `for` at the start of an instruction opens a repeated
+group, and the head of the group uses the tokens of Wyst. An instruction
+starts at the start of a line, after a `{` that opens the block or a
+group, or after the `}` of a group. It ends at the end of its line or at
+a `}` outside a comment and a register list. A `//` starts a comment. A
+`{` in an instruction starts a register list, such as `{ v0.4s, v1.4s }`,
+which a `}` of the same line ends. Outside a comment or a list, `}` ends
+the group or the block.
+
+For example, this [group](/docs/assembly/#repeated-lines) gives two
+instructions.
+
+```wyst
+fn pause() {
+  asm {
+    for i in 0 ..< 2 {
+      yield
+    }
+  }
+}
+```
 
 ## Files and declarations
 
@@ -142,7 +169,8 @@ Primary <- Integer / String / Name / '.' VName / '(' Expr ')'
          / '{' (Name '=' Expr)* '}' / '[' List(Expr)? ']'
          / If / Match / Asm
 
-Asm     <- 'asm' ('(' List(AsmArg) ')')? ('->' AsmOut)? '{' line* '}'
+Asm     <- 'asm' ('(' List(AsmArg) ')')? ('->' AsmOut)? '{' AsmItem* '}'
+AsmItem <- 'for' Name 'in' Expr '..<' Expr '{' AsmItem* '}' / line
 AsmArg  <- 'scratch'? Name (':' Type)? ('in' Register)? ('=' Expr)?
 AsmOut  <- AsmArg / '(' List(AsmArg) ')'
 ```

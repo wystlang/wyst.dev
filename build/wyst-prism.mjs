@@ -27,7 +27,7 @@ export function registerWyst(Prism) {
 		comment: /\/\/.*/,
 		string: { pattern: /"(?:\\.|[^"\\\n])*"/, greedy: true },
 		// A character literal, such as `'q'` or `'\n'`, is an integer.
-		char: { pattern: /'(?:\\x[\dA-Fa-f]{2}|\\.|[^'\\\n])'/, greedy: true, alias: "number" },
+		char: { pattern: /'(?:\\x[\dA-Fa-f]{2}|\\[nrt0\\']|[^'\\\n]){1,8}'/u, greedy: true, alias: "number" },
 		attribute: {
 			pattern: /#\[[^\]\n]*\]/,
 			alias: "macro",

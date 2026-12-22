@@ -9,9 +9,10 @@ inputs and outputs, and keeps each line in order.
 
 ## asm blocks
 
-`asm(inputs) { lines }` is a statement. Each line is one A64 instruction
-in the canonical Arm form of its encoding. A block without inputs can
-leave out the parentheses:
+`asm(inputs) { lines }` is a statement. After the compiler expands
+[repeated lines](#repeated-lines), each line is one A64 instruction in
+the canonical Arm form of its encoding. A block without inputs can leave
+out the parentheses:
 
 ```wyst
 fn sync() {
@@ -394,8 +395,37 @@ fn calls() {
 }
 ```
 
-The value must fit the field, as a literal must. It is a name and not an
-expression, so the line stays one instruction. A local is not a constant.
+The value must fit the field, as a literal must. A local is not a constant.
+
+## Repeated lines
+
+Use `for i in a ..< b` inside an `asm` block to repeat instructions
+without a branch. Both bounds must be constants of type `u64`. The
+compiler gives `i` each value from `a` up to but excluding `b`, in order.
+For example, this function loads the first word and then adds the words
+at byte offsets 8, 16 and 24.
+
+```wyst
+fn sum(m: @[4]u64) -> u64 {
+  return asm(m, scratch part) -> total {
+    ldr total.x, [m]
+    for i in 1 ..< 4 {
+      ldr part.x, [m, #8 * i]
+      add total.x, total.x, part.x
+    }
+  }
+}
+```
+
+The index is a constant. You can use it in an immediate, an offset or a
+register number such as `v[i].16b` or `x[i]`. You cannot write it. Its
+name cannot be a builtin name, a register name, an operand name or the
+index of an enclosing group. An expression with the index is a constant
+`u64`, so a negative value, as in `#-8 * i`, is not implemented now. Each
+copy must fit the instruction and obey the register and memory rules.
+The compiler adds no instructions between copies, so you can pass the
+carry flag from one copy to the next. Groups can nest. The sum of
+iterations and repeated instructions in a block cannot exceed 65,536.
 
 ## What a line cannot do
 
