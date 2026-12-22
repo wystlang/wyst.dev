@@ -43,10 +43,10 @@ needs an operator, as `least` shows.
 
 ## Characters
 
-A character literal, such as `'q'`, is an integer literal. Its value is
-one byte: the byte of the character, or of an escape. The escapes are
-those of a string, with `\'` in place of `\"`. A character literal takes
-its type as each literal does, and it is also a pattern of `match`:
+A character literal is an integer literal of one to eight bytes. The
+first byte is the most significant. Each character gives its UTF-8 bytes.
+Each escape gives one byte. Use the escapes of a string, with `\'` in
+place of `\"`. You can also use a character literal as a `match` pattern.
 
 ```wyst
 fn kind(key: u8) -> u64 {
@@ -62,8 +62,19 @@ fn kind(key: u8) -> u64 {
 }
 ```
 
-A character literal holds one byte, so a character that is two or more
-bytes in UTF-8, such as `'é'`, is an error.
+Count bytes after reading the escapes. For example, `'é'` holds the two
+UTF-8 bytes `0xc3` and `0xa9`. It fits in `u16`. A leading zero counts
+toward the eight bytes, but only the value must fit the type.
+
+```wyst
+const accent: u16 = 'é'
+const format: u32 = 'BGRA'
+const key: u8 = '\0q'
+
+static_assert(accent == 0xc3a9)
+static_assert(format == 0x4247_5241)
+static_assert(key == 'q')
+```
 
 ## Literals take their type
 

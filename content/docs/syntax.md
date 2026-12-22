@@ -31,7 +31,7 @@ VName    <- Name / [0-9] [0-9_]* [A-Za-z] [A-Za-z0-9_]*   // a variant name, suc
 Integer  <- [0-9] [0-9_]*
           / '0x' '_'* [0-9A-Fa-f] [0-9A-Fa-f_]*
           / '0b' '_'* [01] [01_]*
-          / "'" (char / '\' [nrt0\\'] / '\x' hex hex) "'"   // one byte, such as 'q'
+          / "'" (char / '\' [nrt0\\'] / '\x' hex hex)+ "'"  // one to eight bytes
 String   <- '"' (char / '\' [nrt0\\"] / '\x' hex hex)* '"'
 Comment  <- '//' to the end of the line
 Register <- an A64 register name from the A64 tables
@@ -44,6 +44,17 @@ a binary operator, `,`, `.`, `(`, `[`, or `{`. A newline directly inside
 entry. `<` and `>` around type arguments are not operators. Where type
 arguments close, the first `>` of `>>`, `>=`, or `>>=` closes them, and the
 rest of the token follows.
+
+A character literal gives an integer. It holds one to eight bytes.
+Each character gives its UTF-8 bytes. Each escape gives one byte.
+Use the escapes of a string, with `\'` in place of `\"`. The first
+byte is the most significant, so `'gP14'` gives `0x6750_3134`.
+
+```wyst
+const key: u32 = 'gP14'
+
+static_assert(key == 0x6750_3134)
+```
 
 A token of digits and then a letter, such as `16K`, is a variant name. It
 is valid only after `.` and as a variant of an enum.

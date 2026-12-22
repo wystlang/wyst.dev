@@ -43,6 +43,15 @@ fn calls() {
 }
 ```
 
+[Character literals](/docs/values/#characters) hold one to eight bytes.
+The first byte is the most significant.
+
+```wyst
+const clock_key: u32 = 'CLKM'
+
+static_assert(clock_key == 0x434c_4b4d)
+```
+
 ## Not implemented now
 
 These forms are in the grammar or the design. Each one enters mainly when the
