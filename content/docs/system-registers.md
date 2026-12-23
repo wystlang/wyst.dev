@@ -374,7 +374,7 @@ A read of the enum field `TG0` gives a value of `Granule`, so
 `modify` keeps each bit that it does not name, and gives each fixed field
 its fixed value. It is a read and a write, so each of the two must be
 possible at the EL of the function. The per-core setup of the Mac Studio
-changes only the bits that m1n1 changes:
+changes only the bits that it names:
 
 ```wyst
 // Bits of an implementation-defined register of the Apple P cores, with
