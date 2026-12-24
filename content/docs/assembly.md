@@ -492,10 +492,10 @@ main.wyst:2:24: error: no line of this `asm` block writes `scratch zero`
 
 ## Registers
 
-A block has at most 24 registers for its inputs, a `u64` output, and its
-`scratch` operands together. The largest block of the models of the
-secure pages of the kernel, one step of AES-GCM, has 23 general registers
-and the address of its work area.
+A block has at most 28 registers for its inputs, a `u64` output, and its
+`scratch` operands together: `x9` to `x17`, `x0` to `x8`, and `x19` to
+`x28`. Code that needs more values than that keeps some of them in memory,
+and gives one `scratch` operand to more than one of them.
 
 Input `i` has the register `x(9 + i)`, or `xN` for `in xN`, and the
 output has the register after the inputs, so a block has at most 9
@@ -505,10 +505,10 @@ inputs, or 8 with an output. The `scratch` operands take the registers after the
 and `x1` of an `Option<u64>` output. An `in xN` input also takes its place
 `x(9 + i)`. Thus a block has at most 28 registers, less one for each
 `in xN` input and, with an `Option<u64>` output, less each of `x0` and
-`x1` that no input holds, and never more than 24. An `Option<u64>` output
-is in `x0` and `x1`, which are not in this count. When this limit is less
-than 24, the error for the first `scratch` operand after the limit says
-that no register is free for it.
+`x1` that no input holds. An `Option<u64>` output is in `x0` and `x1`,
+which are not in this count. When this limit is less than 28, the error
+for the first `scratch` operand after the limit says that no register is
+free for it.
 
 A call must keep `x19` to `x28`. The function of a block that uses them
 saves them in its prologue, with the registers of its locals, and loads
