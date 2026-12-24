@@ -234,6 +234,22 @@ fn reverse(table: @var [8]u64, count: u64) {
 }
 ```
 
+The [order of two fields](/docs/structs/#order-of-two-fields) of a struct
+value is such a proof. Here `window.opened` is at most `window.held`, so
+the difference is at most 7:
+
+```wyst
+struct Window {
+  #[below(8)] held: u64
+  #[most(held)] opened: u64
+}
+
+fn mark(table: @var [8]u64, at: @Window) {
+  const window = load(at)
+  store(@table[window.held - window.opened], 1)
+}
+```
+
 A division that rounds up subtracts from a sum. Here `count` is at most
 32, so `count + 8` is at least 8, and `(count + 8 - 1) / 8` is at most 4:
 

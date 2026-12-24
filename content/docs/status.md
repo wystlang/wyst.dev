@@ -108,6 +108,7 @@ kernel needs it:
 | A slice parameter of a naked function and a slice of arrays, such as `@[][4]u8` | Refused. |
 | A device as a parameter, such as `gic: Gic` | Take the address of the device, `gic: @Gic`, and give it `@gic`. |
 | The address of a register map as a module constant, a module variable, a local `var`, or an `Option`, and the address of a register map that is not `pub` as the result of a `pub` function | Put the address in a local `const` or a parameter, and make the register map `pub`. |
+| An order of a signed field, such as `#[most(f)]` before an `i64` field, and an `Option` in memory of a struct with an [order of two fields](/docs/structs/#order-of-two-fields) | Use an unsigned field. Keep a `bool` field in place of the `Option`. |
 | A limit on a signed field, such as an `i64` field, and a limit on a parameter of the entry or of a naked function | Refused. A limit is on a field of `u8` to `u64`, or of an array of one, or on a parameter of `u8` to `u64` of a function that a call starts. |
 | A variant with two or more values, and a `Result` of an enum with values | Refused. |
 | An enum without a backing type, a variant without a tag, and a tag other than an integer literal | Give the backing type `uN` and an integer literal tag for each variant. |

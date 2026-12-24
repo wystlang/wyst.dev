@@ -1,6 +1,6 @@
 ---
 title: Structs
-summary: Plain structs, their layout in memory, packed structs, struct literals, big-endian fields, fields with a limit, size_of, field_offset, struct values, and structs with no fields.
+summary: Plain structs, their layout in memory, packed structs, struct literals, big-endian fields, fields with a limit, the order of two fields, size_of, field_offset, struct values, and structs with no fields.
 ---
 
 ## Plain structs
@@ -202,9 +202,10 @@ gives.
 field before it. The struct has no padding, and its alignment is 1. A
 field keeps its own layout, so a field of a struct or of an `Option`
 keeps the padding in it.
-[`#[big_endian]`](#big-endian-fields) and
-[`#[below(n)]`](#fields-with-a-limit) before a field work as in each
-other plain struct. Thus a header of a network protocol starts directly
+[`#[big_endian]`](#big-endian-fields),
+[`#[below(n)]`](#fields-with-a-limit), and
+[`#[most(f)]`](#order-of-two-fields) before a field work as in each other
+plain struct. Thus a header of a network protocol starts directly
 after the header before it in a frame:
 
 ```wyst
@@ -455,6 +456,98 @@ fn sum_data(packet: @Packet) -> u64 {
   return total
 }
 ```
+
+## Order of two fields
+
+`#[most(f)]` before a field of a plain struct gives an order: the value of
+the field is at most the value of `f`, a field before it. Each of the two
+is a `u8`, `u16`, `u32`, or `u64`, and can also have `#[big_endian]` and
+`#[below(n)]`. The struct must be a [value](#struct-values). A `load` of
+the struct loads each field one time, compares the two values, and traps
+when the field is more than `f`. Thus the code that uses a start and an
+end needs no test of their order:
+
+```wyst
+struct Span {
+  end: u32
+  #[most(end)] start: u32
+}
+
+fn part(bytes: @[]u8, at: @Span) -> @[]u8 {
+  const span = load(at)
+  if widen(span.end) > len(bytes) {
+    trap()
+  }
+
+  return @bytes[widen(span.start) ..< widen(span.end)]
+}
+
+fn count(span: Span) -> u32 {
+  return span.end - span.start
+}
+```
+
+A `const`, a parameter, a result, and the value of `.Some` keep the order,
+and a `var` keeps it until an assignment. A chain of orders, such as
+`#[most(b)] a` after `#[most(c)] b`, is an order of `a` and `c`.
+
+A literal needs a proof of the order. A field that it does not name is 0.
+Values from hostile input have no proof, so compare them before the
+literal, and refuse the input:
+
+```wyst
+struct Span {
+  end: u32
+  #[most(end)] start: u32
+}
+
+fn span_of(start: u32, end: u32) -> Option<Span> {
+  if start > end {
+    return .None
+  }
+  return .Some({ end = end, start = start })
+}
+```
+
+```wyst fails
+struct Span {
+  end: u32
+  #[most(end)] start: u32
+}
+
+fn span_of(start: u32, end: u32) -> Span {
+  return { end = end, start = start }
+}
+```
+
+```text
+main.wyst:7:10: error: the checker cannot prove that field `start` of `Span` is at most field `end`
+```
+
+A `load` of one field gives no order, because another load can find
+another value in the other field. A `store` of one field could break the
+order, so the address of each of the two fields is read-only. Store the
+struct:
+
+```wyst fails
+struct Span {
+  end: u32
+  #[most(end)] start: u32
+}
+
+fn clear(span: @var Span) {
+  store(@span.end, 0)
+}
+```
+
+```text
+main.wyst:7:9: error: `store` writes only through an `@var` address, and this is @u32
+```
+
+No call starts the entry, so no code compares the fields of its
+parameters, and a parameter of the entry of a struct with an order is an
+error. An order of a signed field, and an `Option` in memory of a struct
+with an order, are not implemented now.
 
 ## Struct literals
 
