@@ -13,7 +13,9 @@ that the file imports, `size_of(T)`, `field_offset(T, f)`, `widen` or
 [`#[bits]` struct](/docs/enums-and-bit-structs/#literals) literal and a
 field read `x.F` of a constant `x` are also constants. A constant can
 also have an [enum type](/docs/enums-and-bit-structs/#enum-constants),
-with a value such as `.40Bits`. The type is optional when the value has a
+with a value such as `.40Bits`, or `.Row(4)` of an
+[enum with values](/docs/enums-and-bit-structs/#enums-with-values). The
+type is optional when the value has a
 type:
 
 ```wyst
@@ -71,8 +73,8 @@ fn first() -> u8 {
 ```
 
 A constant can also be an `Option`: `.None`, or `.Some(v)` with a
-constant `v` of a value type, an enum without values, a `#[bits]` struct,
-or a `string`, as
+constant `v` of a value type, an enum, a `#[bits]` struct, or a `string`,
+as
 [Option constants and variables](/docs/options/#option-constants-and-variables)
 gives:
 
@@ -97,7 +99,9 @@ A field that the literal does not name is 0, and so is each byte of
 padding. A `#[bits]` value that the compiler computes gives each fixed
 field its fixed value, so the literal names each field in which 0 gives
 a fixed field another value, as in `flags = {}`, and in each element of
-`[]`:
+`[]`. The same holds for an
+[enum with values](/docs/enums-and-bit-structs/#enums-with-values) when
+zeros are no variant of it:
 
 ```wyst
 struct Palette {
@@ -390,6 +394,37 @@ pub fn stop() {
 `name = value` and the compound assignments, such as `name += value` and
 `name |= value`, change a module variable or a [local `var`](#locals).
 [Operators](/docs/operators/#assignment) gives their rules.
+
+A module variable can also have an
+[enum type](/docs/enums-and-bit-structs/#enum-values), also with values,
+or the type of a [`#[bits]` struct](/docs/enums-and-bit-structs/). It
+takes the width of the backing type, and an enum with values takes a word
+for its tag and a word for its value, as in memory:
+
+```wyst
+enum Target: u8 {
+  None = 0
+  Row(u64) = 1
+}
+
+#[bits]
+struct Marks: u8 {
+  SAVED: bool at 0
+  SHOWN: bool at 1
+}
+
+var pressed: Target = .None
+var marks: Marks = { SAVED = true }
+
+pub fn press(row: u64) {
+  pressed = .Row(row)
+  marks = { SAVED = marks.SAVED, SHOWN = true }
+}
+
+pub fn shown(row: u64) -> bool {
+  return marks.SHOWN && pressed == .Row(row)
+}
+```
 
 A module variable can also hold an address `@T`, where `T` is `u8` to
 `u64`, `i8` to `i64`, or a plain struct. Its initial value is `bitcast`
