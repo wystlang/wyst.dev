@@ -353,8 +353,8 @@ number, such as a constant or a mask, or `x < e` must be a test against a
 parameter or a local `var`, as
 [Tests against a parameter](#tests-against-a-parameter) gives. A `u64`
 module variable as `e` gives no number. A condition gives no bound to a
-module variable. A local `e`, such as a parameter or `len(s)`, also gives `x` a
-bound against `e`, which proves an index of a slice, as
+module variable. A local `e`, such as a parameter or `len(s)`, also gives
+`x` a bound against `e`, which proves an index of a slice, as
 [Slices](#slices) gives.
 
 `x` can also be the sum `a + b` of two parameters, loop variables, or
@@ -551,9 +551,10 @@ fn both(table: @[8]u64, cursor: @u64) -> u64 {
 }
 ```
 
-An argument `x` has the same proof, and so do a shift amount, a field
-value of a `#[bits]` literal, and the value of a field or a parameter with
-a limit. The proof is of the values of `x` and `n` at the test. An
+An argument `x` has the same proof, and so do the end of a slice of an
+array, its start when the end is a constant, a shift amount, a field value
+of a `#[bits]` literal, and the value of a field or a parameter with a
+limit. The proof is of the values of `x` and `n` at the test. An
 assignment of `x` or `n` ends it, as
 [Local variables](#local-variables) gives, and a second load or another
 local does not have it. After `x <= n`, `x` has no such proof.
