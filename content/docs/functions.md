@@ -676,8 +676,9 @@ loop with `break` or `return`.
 The statements `acknowledge() else { return }` and `acknowledge()?` drop
 the value of `.Some`, so they are errors with a linear value. An `Option`
 local or parameter of a linear type, a `match` on such an `Option`, a
-local `var`, a module constant, and memory of a linear type, a `linear`
-plain struct with fields, and a `linear` enum are not implemented now.
+local `var`, a module constant or variable, and memory of a linear type, a
+`linear` plain struct with fields, and a `linear` enum are not implemented
+now.
 
 ### Lending a linear value
 
