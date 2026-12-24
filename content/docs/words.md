@@ -73,6 +73,7 @@ name. A field and an argument can.
 | `#[file("path")]` | `const` | The bytes of a file as the value of a `string` or `[N]u8` constant. |
 | `#[big_endian]` | field, register | Bytes in big-endian order. |
 | `#[below(n)]` | field | A limit: a load traps on a value that is not below `n`. |
+| `#[most(f)]` | field | An order: a load of the struct traps when the field is more than the field `f`. |
 
 Attribute names are not reserved.
 
