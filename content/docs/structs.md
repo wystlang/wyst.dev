@@ -684,7 +684,23 @@ fn reset(log: @var Log) {
 }
 ```
 
-A literal of a struct of more than 4096 bytes is not implemented now.
+`{}` is a literal of a struct of each size, and writes 0 in each byte,
+padding included. A literal that names a field of a struct of more than
+4096 bytes is not implemented now. When 0 is correct for each fixed field,
+store `{}` and then each field whose value is not 0:
+
+```wyst
+struct Table {
+  root: u64
+  used: u32
+  entries: [1444]u32
+}
+
+fn start(table: @var Table, root: u64) {
+  store(table, {})
+  store(@table.root, root)
+}
+```
 
 A struct literal is also the value of a
 [constant table](/docs/constants-and-variables/#constant-tables) of a
