@@ -349,9 +349,11 @@ fn mark(table: @var [4]u64, cursor: @u64) {
 ```
 
 For an index of an array, `e` must have a highest value that is a
-number, such as a constant or a mask. A `u64` parameter or module
-variable as `e` gives no number. A condition gives no bound to a module
-variable. A local `e`, such as a parameter or `len(s)`, also gives `x` a
+number, such as a constant or a mask, or `x < e` must be a test against a
+parameter or a local `var`, as
+[Tests against a parameter](#tests-against-a-parameter) gives. A `u64`
+module variable as `e` gives no number. A condition gives no bound to a
+module variable. A local `e`, such as a parameter or `len(s)`, also gives `x` a
 bound against `e`, which proves an index of a slice, as
 [Slices](#slices) gives.
 
@@ -527,6 +529,58 @@ gives, so a parameter of them that gives an index is a `u64`, which gives
 no number. When an index gets its value from such a parameter, the error
 is at the index. It gives the length of the array and says that the
 checker proved no tighter bound than the type allows.
+
+### Tests against a parameter
+
+After a test `x < n`, where `n` is a parameter or a local `var` of a `uN`,
+`x` is less than the highest value that `n` gets in the program. When the
+checker has checked each body, it proves each value of `n`: each argument
+of each call, or the first value and the value of each assignment. Here
+each call gives `count` a value of at most 8, so `at` is at most 7:
+
+```wyst
+fn read(table: @[8]u64, count: u64, at: u64) -> u64 {
+  if at >= count {
+    return 0
+  }
+  return load(@table[at])
+}
+
+fn both(table: @[8]u64, cursor: @u64) -> u64 {
+  return read(table, 4, load(cursor)) + read(table, 8, load(cursor))
+}
+```
+
+An argument `x` has the same proof, and so do a shift amount, a field
+value of a `#[bits]` literal, and the value of a field or a parameter with
+a limit. The proof is of the values of `x` and `n` at the test. An
+assignment of `x` or `n` ends it, as
+[Local variables](#local-variables) gives, and a second load or another
+local does not have it. After `x <= n`, `x` has no such proof.
+
+One call that gives `count` the value 9 breaks the proof, and the error
+names it:
+
+```wyst fails
+fn read(table: @[8]u64, count: u64, at: u64) -> u64 {
+  if at >= count {
+    return 0
+  }
+  return load(@table[at])
+}
+
+fn both(table: @[8]u64, cursor: @u64) -> u64 {
+  return read(table, 8, load(cursor)) + read(table, 9, load(cursor))
+}
+```
+
+```text
+main.wyst:9:53: error: the checker cannot prove that this argument is less than 9 (the index must be less than 8, but the checker proved no tighter bound than the type allows)
+```
+
+The proof of a value of `n` uses no other test against a parameter or a
+local `var`. When a test bounds the value of `n`, compare it with a
+constant, as in `if count > 8 { return }`.
 
 ## Results
 
