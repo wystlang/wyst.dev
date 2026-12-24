@@ -253,11 +253,11 @@ main.wyst:4:39: error: `bitcast` of an integer gives no @var Record in a functio
 ```
 
 EL0 code gets each address of memory from an address constant or a constant
-table, and from the typed sources that start there. A function of `.el0`, also an inline
-function of a module of `.el0`, makes only the address of a register map of
-the module from an integer, as a driver does with an offset that its device
-gives. In the module `drivers.clock`, `now` is correct, because `Clock` is
-a register map, and `own` is an address constant:
+table, and from the typed sources that start there. A function of `.el0`,
+also an inline function of a module of `.el0`, makes only the address of a
+register map of the module from an integer, as a driver does with an offset
+that its device gives. In the module `drivers.clock`, `now` is correct,
+because `Clock` is a register map, and `own` is an address constant:
 
 ```wyst drivers/clock.wyst
 struct State {
