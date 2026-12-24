@@ -65,9 +65,10 @@ integer of at least its width, such as `widen(TCR_EL1.read().TG0)`.
 ## Enum values
 
 An enum is a type of values. A parameter, a local `const` or `var`, a
-result, and a field of a plain struct can have an enum type, as a bit
-field and a module constant can. A field of a plain struct needs a backing type of 8, 16, 32,
-or 64 bits, as memory holds:
+module variable, a result, and a field of a plain struct can have an enum
+type, as a bit field and a module constant can. A module variable and a
+field of a plain struct need a backing type of 8, 16, 32, or 64 bits, as
+memory holds:
 
 ```wyst
 enum Kind: u16 {
@@ -122,8 +123,36 @@ fn known() -> bool {
 
 An enum is also the type of the value of `Some` of an
 [`Option`](/docs/options/), as in `Option<Call>`, also in memory and in
-a module variable. A module variable of an enum type is not implemented
-now.
+a module variable.
+
+A module variable of an enum type has the tag of a variant as its first
+value:
+
+```wyst
+enum Mode: u8 {
+  Idle = 1
+  Busy = 2
+}
+
+var mode: Mode = .Idle
+
+pub fn start() -> bool {
+  if mode == .Busy {
+    return false
+  }
+
+  mode = .Busy
+
+  return true
+}
+```
+
+An assignment can also give the variable a value from memory or from a
+device, so a read of it can give a tag that no variant has, as a `load`
+can. In a [constant table](/docs/constants-and-variables/#constant-tables),
+each value that the literal gives has the tag of a variant. `[]` and a
+field that the literal does not name are 0, also when no variant of an
+enum without values has the tag 0.
 
 ## Enums with values
 
@@ -154,14 +183,39 @@ fn under(slot: u64, x: u64) -> Button {
 }
 ```
 
-The value of a variant is `u8`, `u16`, `u32`, `u64`, `i64`, or an enum
-without values of `u8` to `u64`, so that memory holds it. A value of
-`i8`, `i16`, or `i32`, and a variant with two or more values, are not
-implemented now.
+The value of a variant is `u8` to `u64`, `i8` to `i64`, or an enum
+without values of `u8` to `u64`, so that memory holds it. A variant with
+two or more values is not implemented now. A value of `i8`, `i16`, or
+`i32` keeps its sign in memory:
+
+```wyst
+enum Step: u8 {
+  None = 0
+  Lines(i16) = 1
+  Pixels(i32) = 2
+}
+
+struct Wheel {
+  step: Step
+}
+
+fn scroll(wheel: @var Wheel, lines: i16) {
+  store(@wheel.step, .Lines(lines))
+}
+
+fn moved(wheel: @Wheel) -> i64 {
+  match load(@wheel.step) {
+    .Lines(n) { return widen(n) * 24 }
+    .Pixels(n) { return widen(n) }
+    _ { return 0 }
+  }
+}
+```
 
 An enum with values is the type of a parameter, a local `const` or `var`,
-a result, an `if` or `match` value, a field of a plain struct, an element
-of an array, and the target of an address. As a value, it takes two
+a result, an `if` or `match` value, a module constant, a module variable,
+a field of a plain struct, an element of an array, and the target of an
+address. As a value, it takes two
 registers, as an `Option` does: the tag, and the value of its variant.
 `.None`, a variant without a value, gives the value 0. In memory, it is a
 struct of the tag and the value, which starts at the next multiple of the
@@ -267,9 +321,68 @@ fn before(a: Button, b: Button) -> bool {
 main.wyst:7:12: error: `<` needs integers, found Button; an enum takes only `==` and `!=`
 ```
 
-A bit field holds only an enum without values. A module constant, a value
-in a constant table, and an `Option` of an enum with values are not
-implemented now.
+A bit field holds only an enum without values.
+
+A module constant, a module variable, a value in a
+[constant table](/docs/constants-and-variables/#constant-tables), and the
+value of `Some` of an [`Option`](/docs/options/) can be an enum with
+values. A constant, a first value, and a value in a table are a variant
+with a constant value, or a constant of the enum:
+
+```wyst
+enum Key: u8 {
+  None = 0
+  Letter(u8) = 1
+  Arrow(i8) = 2
+}
+
+const left: Key = .Arrow(-1)
+const row: [3]Key = [.Letter(0x61), left, .None]
+
+var last: Key = .None
+var held: Option<Key> = .None
+
+pub fn press(place: u64) {
+  if place < 3 {
+    last = load(@row[place])
+    held = .Some(last)
+  }
+}
+
+pub fn release() -> Option<Key> {
+  const key = held
+  held = .None
+
+  return key
+}
+
+pub fn letter() -> u8 {
+  match last {
+    .Letter(byte) { return byte }
+    _ { return 0 }
+  }
+}
+```
+
+An `Option` of an enum with values takes three registers: its tag, and
+the tag and the value of the enum. `==` and `!=` do not take such an
+`Option`, and a `Result` of an enum with values is not implemented now.
+
+In a constant table, `[]` and a field that the literal does not name give
+the tag 0 and the value 0. Zeros that are no variant are an error:
+
+```wyst fails
+enum Key: u8 {
+  Letter(u8) = 1
+  Arrow(i8) = 2
+}
+
+const row: [3]Key = []
+```
+
+```text
+main.wyst:6:21: error: `[]` gives 0 in each element of `[3]Key`, and no variant of enum `Key` has the tag 0
+```
 
 ## Enum constants
 
@@ -555,8 +668,24 @@ entry, keeps its bits.
 The struct type is also the type of the value of `Some` of an
 [`Option`](/docs/options/), also in memory and in a module variable, as
 [Option fields](/docs/options/#option-fields) gives, and
-`const entry = f() else { trap() }` keeps the struct type of the value. A
-module variable of the struct type is not implemented now.
+`const entry = f() else { trap() }` keeps the struct type of the value.
+
+A module variable can have the struct type. Its first value is a literal
+or a constant of the type:
+
+```wyst
+#[bits]
+struct Size: u32 {
+  WIDTH:  u16 at 0..=15
+  HEIGHT: u16 at 16..=31
+}
+
+var size: Size = { WIDTH = 1280, HEIGHT = 800 }
+
+pub fn resize(width: u16) {
+  size = { WIDTH = width, HEIGHT = size.HEIGHT }
+}
+```
 
 ## pub and linear
 

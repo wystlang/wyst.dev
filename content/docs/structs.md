@@ -425,8 +425,36 @@ main.wyst:6:23: error: the checker cannot prove that the value of a field with a
 The address `@p.f` of a field with a limit keeps the limit, as the
 address of a big-endian field keeps the byte order. It is not a `@u64`,
 because a store through such an address would need no proof. A limit on
-a signed field, such as an `i64` field, and a big-endian field with a
-limit, are not implemented now.
+a signed field, such as an `i64` field, is not implemented now.
+
+A field can be [big-endian](#big-endian-fields) and have a limit, with
+the two attributes in each order. The limit is of the normal integer:
+`load` reverses the bytes and then tests the value. Thus the length of a
+packet from a network can have a limit:
+
+```wyst
+const data_limit: u64 = 512
+
+// A packet of a hostile network.
+struct Packet {
+  #[big_endian] kind: u16
+  #[big_endian] #[below(data_limit + 1)] length: u16
+  data: [data_limit]u8
+}
+
+// Gives the sum of the data of `packet`, or 0 for a bad length.
+fn sum_data(packet: @Packet) -> u64 {
+  const length = load(@packet.length) else { return 0 }
+
+  var total: u64 = 0
+
+  for i in 0 ..< length {
+    total += widen(load(@packet.data[i]))
+  }
+
+  return total
+}
+```
 
 ## Struct literals
 

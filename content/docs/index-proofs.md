@@ -68,7 +68,7 @@ The checker knows the highest value of:
 - a load of a `u8`, `u16`, or `u32`, which has only the highest value of
   its type;
 - a load of a field with a limit `n`, which is `n - 1`, also with an
-  `else` block, as
+  `else` block and for a big-endian field, as
   [Fields with a limit](/docs/structs/#fields-with-a-limit) gives;
 - a `const` local, which keeps the proof of its value;
 - the operators in [Operators](#operators).

@@ -6,15 +6,15 @@ summary: Option results, parameters, locals, constants, variables, fields, and v
 ## Option
 
 `Option<T>` is a value of type `T`, or no value. `T` is a value type, an
-enum without values, a `#[bits]` struct, an address type, a slice type, a
-`string`, or a [struct value](/docs/structs/#struct-values) of at most 7
+enum, also with values, a `#[bits]` struct, an address type, a slice type,
+a `string`, or a [struct value](/docs/structs/#struct-values) of at most 7
 registers, as
 [Options of structs and slices](#options-of-structs-and-slices) shows. Its
 variants are `.Some(value)` and `.None`. An `Option` is the type of a
 function result, of a parameter, of a local `const`, of a local `var`, as
 [Option variables](#option-variables) shows, and of a module constant.
 Memory and a module variable hold an `Option` of a `bool`, of an integer,
-of an enum without values, of a `#[bits]` struct, or of an address, and
+of an enum, of a `#[bits]` struct, or of an address, and
 memory also holds an `Option` of a struct value, as
 [Option fields](#option-fields) and
 [Option constants and variables](#option-constants-and-variables) show.
@@ -259,7 +259,7 @@ fn same(a: Option<bool>, b: Option<bool>) -> bool {
 ```
 
 ```text
-main.wyst:2:12: error: `==` takes an `Option` only of an integer, an enum, an address, or a `#[bits]` struct that is not linear, found Option<bool>
+main.wyst:2:12: error: `==` takes an `Option` only of an integer, an enum without values, an address, or a `#[bits]` struct that is not linear, found Option<bool>
 ```
 
 Operands of two types are an error:
@@ -805,8 +805,8 @@ main.wyst:6:33: error: unknown name `n`
 
 ## Option fields
 
-Memory holds an `Option<T>` with `T` a `bool`, an integer, an enum
-without values, a `#[bits]` struct, or a
+Memory holds an `Option<T>` with `T` a `bool`, an integer, an enum,
+a `#[bits]` struct, or a
 [struct value](/docs/structs/#struct-values), as
 [Options of struct values in memory](#options-of-struct-values-in-memory)
 shows: a field of a [plain struct](/docs/structs/), an element of an
@@ -1015,8 +1015,8 @@ address, a `load` of `Option<@var T>` gives
 ## Option constants and variables
 
 A module constant of an `Option` is `.None` or `.Some(v)`, where `v` is a
-constant of a value type, an enum without values, a `#[bits]` struct, or
-a `string`. Each use gives the tag and the value, as a literal does. A
+constant of a value type, an enum, a `#[bits]` struct, or a `string`.
+Each use gives the tag and the value, as a literal does. A
 module constant or variable of an `Option` with no type, such as
 `const copy = port` with an `Option` constant `port`, is not implemented
 now. Give it the type, as in `const copy: Option<u16> = port`.
@@ -1025,7 +1025,8 @@ A module variable can hold each `Option` that memory holds, other than
 an `Option` of a struct value, which is not implemented now, as a module
 variable of a plain struct is not. A variable of an `Option` other than
 an `Option` of an address has the layout of the `Option` in memory: the
-word of the tag, and then the word of the value. Its first value is
+word of the tag, and then the word of the value, or the two words of an
+enum with values. Its first value is
 `.None` or `.Some` of a constant. A read loads the tag, and the value
 where the code reads it, as a `load` does. An assignment writes 1 and
 the value for `.Some`, and 0 in each word for `.None`, as a `store`
@@ -1116,7 +1117,8 @@ now, as a value of an `Option` in a constant table is not.
 ## Result
 
 `Result<T, E>` is a value of type `T`, or the cause of a failure. `T` is
-a type that `Option<T>` takes, and `E` is an enum without values. Its
+a type that `Option<T>` takes, other than an enum with values, and `E` is
+an enum without values. Its
 variants are `.Ok(value)` and `.Err(e)`. A `Result` is the type of a
 function result, of a parameter, and of a local `const`. It takes the
 registers of an `Option<T>`: the tag, 0 for `Err` and 1 for `Ok`, and then
@@ -1194,7 +1196,8 @@ main.wyst:13:13: error: function `count` returns Option<u64>, so `?` cannot retu
 
 A `Result` in memory, a local `var` and a module variable or constant of
 a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a
-`Result` of an `Option`, of a `Result`, or of a linear type, a `Result`
+`Result` of an `Option`, of a `Result`, of an enum with values, or of a
+linear type, a `Result`
 parameter of a naked function, and `undo` in a function with a `Result`
 result are not implemented now. An `Option` in memory of a plain struct
 that is not a value, an `Option` of a plain struct in a module variable

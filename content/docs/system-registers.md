@@ -328,13 +328,14 @@ main.wyst:8:20: error: `PMCR0_EL1` can be read only at EL1 or EL2, so not in a f
 
 ## Reading and writing
 
-`NAME.read()` is one `mrs` instruction, `NAME.write(F = v, ...)` is one
-`msr`, and `NAME.modify(F = v, ...)` is one `mrs` and one `msr`. They
-follow the rules of register access: a read gives a snapshot, a write
-makes one value from the named fields, and `modify` changes the named
-fields of the value that it read.
+`NAME.read()` is one `mrs` instruction, `NAME.write(F = v, ...)` and
+`NAME.write(bitcast(v))` are one `msr`, and `NAME.modify(F = v, ...)` is
+one `mrs` and one `msr`. They follow the rules of
+[register access](/docs/registers/#reading-and-writing): a read gives a
+snapshot, a write makes one value from the named fields or stores the whole
+value `v`, and `modify` changes the named fields of the value that it read.
 
-A write sets each bit that it does not name to zero, except a fixed field.
+A write of fields sets each bit that it does not name to zero, except a fixed field.
 Thus the declaration gives each RES1 bit as a fixed field, as `SCTLR_EL1`
 above does.
 
@@ -411,6 +412,32 @@ fn current() -> u64 {
   const mpidr = MPIDR_EL1.read()
   return 10 * widen(mpidr.Die) + 4 * widen(mpidr.Cluster) + widen(mpidr.Core) -
     2 * widen(mpidr.P)
+}
+```
+
+`bitcast(NAME.read())` gives the whole value as a `u64`. A register whose
+bits need no name has no fields. This code reads the address of a fault,
+and moves the control register of floating point from one thread to
+another:
+
+```wyst
+#[sysreg]
+const FAR_EL1: readonly u64 {}
+
+#[sysreg]
+const FPCR: readwrite u64 {}
+
+struct Thread {
+  fpcr: u64
+}
+
+fn fault_address() -> u64 {
+  return bitcast(FAR_EL1.read())
+}
+
+fn switch(from: @var Thread, to: @Thread) {
+  store(@from.fpcr, bitcast(FPCR.read()))
+  FPCR.write(bitcast(load(@to.fpcr)))
 }
 ```
 

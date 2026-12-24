@@ -15,7 +15,7 @@ name. A field and an argument can.
 | `pub` | Exports a declaration. | functions, constants, constant tables, plain and `#[bits]` structs, enums, and system registers |
 | `fn` | Declares a function. | yes, without methods and type parameters |
 | `struct` | Declares a struct. | plain, `#[register_map]`, and `#[bits]` structs |
-| `enum` | Declares an enum. | with a backing type and a tag for each variant: the type of a bit field, a module constant, a parameter, a local, a result, a field of a plain struct, and the value of `Some`; an enum with values, such as `Row(u64) = 5`, of a parameter, a local, a result, and memory; not of a module variable |
+| `enum` | Declares an enum. | with a backing type and a tag for each variant: the type of a bit field, a module constant, a module variable, a parameter, a local, a result, a field of a plain struct, and the value of `Some`; an enum with values, such as `Row(u64) = 5`, of each of these but a bit field |
 | `interface` | Declares an interface: a set of methods. A type implements it by having the methods. | no |
 | `const` | Declares a constant or a local. | yes |
 | `var` | Declares a variable. | module variables, and locals of `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value |
@@ -41,7 +41,7 @@ name. A field and an argument can.
 | `i8`, `i16`, `i32`, `i64` | The signed integers of 8, 16, 32, and 64 bits, value types. | yes |
 | `string` | A string value. | as the type of a parameter, a local `const`, a result, an `if` or `match` value, a module constant, an element or a field of a constant table, and the value of `.Some`; not as a local `var` that is not in an `Option`, a module variable, or another field |
 | `never` | The type of a function that does not return. | yes |
-| `Option` | A value or no value: `.Some(v)` and `.None`. | as a function result, a parameter, a local `const` or `var`, a module constant, and an `asm` output, in memory and a module variable of a `bool`, an integer, an enum without values, a `#[bits]` struct, or an address, and in memory of a plain struct that is a value; not as a module constant of an address, a slice, or a plain struct, as a module variable of a plain struct, or in memory of a `string` or of a plain struct that is not a value |
+| `Option` | A value or no value: `.Some(v)` and `.None`. | as a function result, a parameter, a local `const` or `var`, a module constant, and an `asm` output, in memory and a module variable of a `bool`, an integer, an enum, a `#[bits]` struct, or an address, and in memory of a plain struct that is a value; not as a module constant of an address, a slice, or a plain struct, as a module variable of a plain struct, or in memory of a `string` or of a plain struct that is not a value |
 | `Result` | A value or an error: `.Ok(v)` and `.Err(e)`. | as a function result, a parameter, and a local `const`; not in memory, or as a local `var`, a module variable, or a module constant |
 | `true`, `false` | The values of `bool`. | yes |
 | `len` | The length of a slice or of a `string`, a `u64`. | yes |
@@ -52,7 +52,7 @@ name. A field and an argument can.
 | `trap` | Stops the program with `brk #0`. | yes |
 | `load`, `store` | Read and write the integer at an address. | yes |
 | `widen`, `truncate` | Convert an integer to a wider or a narrower type. | yes |
-| `bitcast` | Makes an address from a `u64`, an `iN` from the `uN` of the same width, and the reverse, and a `#[bits]` struct from its backing type. | yes |
+| `bitcast` | Makes an address from a `u64`, an `iN` from the `uN` of the same width, and the reverse, a `#[bits]` struct from its backing type, and the integer of a register snapshot. In `R.write(bitcast(v))`, stores a whole value. | yes |
 
 ## Attributes
 

@@ -439,8 +439,8 @@ fn put(byte: u8) {
 
 `const s = dev.R.read()` keeps the snapshot in the local `s`. Each `s.F`
 reads field `F` from the same snapshot, with no more access. A field read
-is the only use of a snapshot. A naked function has no local, so each read
-in it gives one field.
+and `bitcast` are the only uses of a snapshot. A naked function has no
+local, so each read in it gives one field or its integer.
 
 ```wyst
 #[register_map]
@@ -477,7 +477,53 @@ fn quiet() -> bool {
 ```
 
 ```text
-main.wyst:11:10: error: a field read is the only use of a register snapshot
+main.wyst:11:10: error: a register snapshot gives only its fields, `s.F`, and its integer, `bitcast(s)`
+```
+
+`bitcast(dev.R.read())` gives the whole value of the register, also the
+bits that no field names. It is an integer of the type of the register.
+`bitcast(s)` gives that of the snapshot in the local `s`. Neither adds an
+access:
+
+```wyst
+#[register_map]
+struct Pl011 {
+  FR: readonly u32 at 0x18 { BUSY: bool at 3, TXFF: bool at 5 }
+}
+
+#[mmio(0x0900_0000)]
+const uart: Pl011
+
+// One load of FR gives the flag and the whole value.
+fn flags_when_busy() -> u32 {
+  const flags = uart.FR.read()
+  if !flags.BUSY {
+    return 0
+  }
+
+  return bitcast(flags)
+}
+```
+
+A position that expects another type is an error. Use `widen` or
+`truncate` on the integer:
+
+```wyst fails
+#[register_map]
+struct Pl011 {
+  FR: readonly u32 at 0x18 { BUSY: bool at 3 }
+}
+
+#[mmio(0x0900_0000)]
+const uart: Pl011
+
+fn flags() -> u64 {
+  return bitcast(uart.FR.read())
+}
+```
+
+```text
+main.wyst:10:10: error: `bitcast` of this register snapshot gives u32, not u64
 ```
 
 `_ = R.read()` loads the register and drops the snapshot. The read alone
@@ -497,6 +543,56 @@ it one time. Each field that the call does not name is zero, or its fixed
 value. Each bit outside the fields is zero, so `dev.R.write()` stores zero
 in a register without fields. Each value must have the exact field type,
 and a literal must fit in its field.
+
+`dev.R.write(bitcast(v))` stores the whole value `v` one time. `v` is an
+integer of the type of the register, a value of a
+[`#[bits]` struct](/docs/enums-and-bit-structs/) of that backing type that
+is not linear, or a snapshot of a register of that type. This code saves a
+register and restores it:
+
+```wyst
+#[register_map]
+struct Timer {
+  CONTROL: readwrite u32 at 0x00 { ON: bool at 0, RES1: bool at 4 = true }
+}
+
+#[mmio(0x0902_0000)]
+const timer: Timer
+
+fn stop() -> u32 {
+  const saved: u32 = bitcast(timer.CONTROL.read())
+  timer.CONTROL.write(ON = false)
+
+  return saved
+}
+
+fn restore(saved: u32) {
+  timer.CONTROL.write(bitcast(saved))
+}
+```
+
+A constant must give each fixed field its fixed value. A value at run time
+keeps its bits, also those of fixed fields and of bits that no field names,
+so the code must give the reserved bits their values. The value of a read
+of the same register has them.
+
+```wyst fails
+#[register_map]
+struct Timer {
+  CONTROL: readwrite u32 at 0x00 { ON: bool at 0, RES1: bool at 4 = true }
+}
+
+#[mmio(0x0902_0000)]
+const timer: Timer
+
+fn start() {
+  timer.CONTROL.write(bitcast(1))
+}
+```
+
+```text
+main.wyst:10:31: error: this value gives fixed field `RES1` the value false, not true
+```
 
 `dev.R.modify(F = v, ...)` loads a `readwrite` register one time, gives
 each named field its value and each fixed field its fixed value, and
