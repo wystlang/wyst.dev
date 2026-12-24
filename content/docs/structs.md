@@ -544,8 +544,10 @@ fn clear(span: @var Span) {
 main.wyst:7:9: error: `store` writes only through an `@var` address, and this is @u32
 ```
 
-An order of a signed field, and an `Option` in memory of a struct with an
-order, are not implemented now.
+No call starts the entry, so no code compares the fields of its
+parameters, and a parameter of the entry of a struct with an order is an
+error. An order of a signed field, and an `Option` in memory of a struct
+with an order, are not implemented now.
 
 ## Struct literals
 

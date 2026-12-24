@@ -537,7 +537,8 @@ A module constant of an `Option` of an address is not implemented now, as
 [Option constants and variables](/docs/options/#option-constants-and-variables)
 gives. A value other than `.None` in a constant table or as the first
 value of a module variable, `#[big_endian]`, `#[below(n)]`, and
-`#[most(f)]` before such a field, and an `asm` input or output of it are also not implemented now.
+`#[most(f)]` before such a field, and an `asm` input or output of it are
+also not implemented now.
 
 Memory and a module variable never hold a slice or the
 [address of a register map](/docs/registers/#addresses-of-register-maps).
@@ -1549,12 +1550,13 @@ main.wyst:2:18: error: `store` at @var [4]u8 copies 4 elements, and @[5]u8 has 5
 The copy writes each byte that the source holds, so it compares no value
 with a [limit](/docs/structs/#fields-with-a-limit) or with
 [another field](/docs/structs/#order-of-two-fields): the copy of an array
-that holds a field with `#[below(n)]` or `#[most(f)]` is an error. Through a read-only source,
-each address is read-only, so the copy of an array that holds an `@var`
-address needs an `@var` source. The copy goes from the last byte to the
-first, so when the two arrays overlap, a target after its source gets the
-bytes that the source held before the store, and a target before its
-source can get bytes that the store wrote.
+that holds a field with `#[below(n)]` or `#[most(f)]` is an error.
+Through a read-only source, each address is read-only, so the copy of an
+array that holds an `@var` address needs an `@var` source. The copy goes
+from the last byte to the first, so when the two arrays overlap, a
+target after its source gets the bytes that the source held before the
+store, and a target before its source can get bytes that the store
+wrote.
 
 A register map is not memory, so `load` and `store` do not take the
 [address of a register map](/docs/registers/#addresses-of-register-maps).
