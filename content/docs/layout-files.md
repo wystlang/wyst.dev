@@ -357,7 +357,91 @@ main.wyst:6:25: error: the memory of address constant `own` is in region `ram` o
 ```
 
 The build does not check the first value of a module variable, or an
-address in a constant table.
+address in a constant table that is `bitcast` of a constant.
+
+## Section addresses
+
+A [constant table](/docs/constants-and-variables/#constant-tables) can hold
+the address of the start of a section: an element or a field `@S` with the
+value `bitcast(__a)`, where the layout has `symbol __a: u64 = start(s)`.
+The linker writes the address after it places the sections. With this
+layout:
+
+```layout check
+entry main._start at 0x4008_0000
+region ram: readwrite at 0x4008_0000 size 0x0001_0000
+section .text: code in ram align 16
+section .rodata: rodata in ram after .text align 16
+symbol __text_start: u64 = start(.text)
+symbol __text_end: u64 = end(.text)
+```
+
+`sum` adds the bytes of `.text`:
+
+```wyst
+const code_limit: u64 = 0x8000
+
+struct Code {
+  bytes: [code_limit]u8
+}
+
+const code: [1]@Code = [bitcast(__text_start)]
+
+fn sum() -> u64 {
+  const count = __text_end - __text_start
+  if count > code_limit { trap() }
+
+  const section = load(@code[0])
+  var total: u64 = 0
+
+  for x in @section.bytes[..< count] {
+    total += widen(x)
+  }
+
+  return total
+}
+
+#[naked]
+pub fn _start() -> never {
+  for {}
+}
+```
+
+- `s` is a `code` or `rodata` section. A symbol with an integer, `end(s)`,
+  or `@m.f`, and an expression with a symbol, such as `bitcast(__a + 4)`,
+  are errors.
+- `S` is a plain struct that the module of the table declares. It holds no
+  address and no `string`, and the address is read-only, so `@var S` is an
+  error.
+- The section has at least the alignment of `S` in the layout.
+- `S` ends in the region of the section, but it can end after the section,
+  whose size changes with the code. Thus the code compares the count of the
+  bytes with the size of `S`, as `sum` does. The proof of an index gives
+  only that the byte is in `S`.
+
+The checker makes the first two tests, and the linker the other two. Each
+error is at the value in the source. The end of a section is no such
+address:
+
+```layout check
+entry main._start at 0x4008_0000
+region ram: readwrite at 0x4008_0000 size 0x0001_0000
+section .text: code in ram align 16
+section .rodata: rodata in ram after .text align 16
+symbol __text_end: u64 = end(.text)
+```
+
+```wyst fails
+struct Code {
+  bytes: [64]u8
+}
+
+const code: [1]@Code = [bitcast(__text_end)]
+```
+
+```text
+main.wyst:5:25: error: `bitcast` of layout symbol `__text_end` in a constant table gives no @Code, because the symbol is not the start of a section
+```
 
 ## Stacks
 
@@ -483,5 +567,7 @@ on a symbol with an integer value. A symbol of the start or the end of a
 section, or of the address of a function, uses an address that the code
 computes when it runs.
 
-A module `const` or `var` cannot use a layout symbol. The checker computes
-these values, and the layout is not part of the language.
+A module `const` or `var` cannot use a layout symbol, because the checker
+computes its value before the build places the sections. Only an address in
+a constant table can be the start of a section, as
+[Section addresses](#section-addresses) gives.
