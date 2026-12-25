@@ -995,9 +995,9 @@ fn kind(bytes: @[]u8) -> u32 {
 main.wyst:11:35: error: the checker cannot prove that the index 7 is less than the length of `bytes`, so that the view of @Header is in the slice
 ```
 
-`x >> k` and `x / n` are at most `x`, so they have each bound of `x`, and
-their lowest value is the lowest value of `x` shifted right by `k`, or
-divided by `n` when `n` is a constant. Thus the length of a view `@[]u64`
+`x >> k`, `x / n`, and `x % n` are at most `x`, so they have each bound of
+`x`. The lowest value of `x >> k` and `x / n` is the lowest value of `x`
+shifted right by `k`, or divided by `n` when `n` is a constant. Thus the length of a view `@[]u64`
 of a `@[]u8`, which is the length of the bytes shifted right by 3, is at
 most the length of the bytes. The length of the view gets a lowest value
 from a test of the length of the bytes that comes before the view, not
@@ -1128,11 +1128,13 @@ fn second(text: string, i: u64) -> u8 {
 main.wyst:7:21: error: the checker cannot prove that the index is less than the length of `tail`
 ```
 
-The checker gives a difference no bound against a local now, so
-`len(s) - 1` is not an index of `s`, also after
-`if len(s) == 0 { return }`:
+Where the checker proves that `b` is at most `a`, as
+[Operators](#operators) gives, `a - b` is at most `a`, and it has each
+bound of `a`, less the lowest value of `b`. Thus it is less than `a` when
+the lowest value of `b` is at least 1, and `len(s) - 1` is an index of `s`
+after `if len(s) == 0 { return }`:
 
-```wyst fails
+```wyst
 fn last(text: string) -> u8 {
   if len(text) == 0 {
     return 0
@@ -1141,21 +1143,29 @@ fn last(text: string) -> u8 {
 }
 ```
 
-```text
-main.wyst:5:31: error: the checker cannot prove that the index is less than the length of `text`
-```
-
-Put the difference in a `const` local, and test it:
+Here `back` is at least 1 and at most `end`, and `end` is at most
+`len(bytes)`, so `end - back` is less than `len(bytes)`:
 
 ```wyst
-fn last(text: string) -> u8 {
-  const at = len(text) - 1
-  if at >= len(text) {
+fn before(bytes: @[]u8, end: u64, back: u64) -> u8 {
+  if end > len(bytes) || back == 0 || back > end {
     return 0
   }
-
-  return load(@text[at])
+  return load(@bytes[end - back])
 }
+```
+
+A difference that can wrap has no bound against a local. Without the test
+of the length, `len(text)` can be 0:
+
+```wyst fails
+fn last(text: string) -> u8 {
+  return load(@text[len(text) - 1])
+}
+```
+
+```text
+main.wyst:2:31: error: the checker cannot prove that the index is less than the length of `text`
 ```
 
 The bytes of a string literal are an array of as many bytes, and
