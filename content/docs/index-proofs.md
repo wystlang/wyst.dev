@@ -109,8 +109,9 @@ fn clear(table: @var [4]u64, cursor: @u8) {
 
 Hostile code or a device can write the memory, so a load of a `u8`,
 `u16`, or `u32` has only the highest value of its type. The load of a
-field with a limit is the one exception, because it traps, or runs its
-`else` block, on a value that is not below the limit. A `u8` from memory
+field with a limit is the one exception, because it traps, or, for a
+field that is not an `Option`, runs its `else` block, on a value that is
+not below the limit. A `u8` from memory
 is at most 255:
 
 ```wyst
@@ -125,6 +126,20 @@ the limit less 1:
 ```wyst
 struct Cursor {
   #[below(16)] at: u64
+}
+
+fn mark(table: @var [16]u64, cursor: @Cursor) {
+  const at = load(@cursor.at) else { return }
+  store(@table[at], 1)
+}
+```
+
+So is the value of `.Some` of an `Option` field with a limit. Here the
+`else` block runs for `.None`, and a value that is not below 16 traps:
+
+```wyst
+struct Cursor {
+  #[below(16)] at: Option<u64>
 }
 
 fn mark(table: @var [16]u64, cursor: @Cursor) {
