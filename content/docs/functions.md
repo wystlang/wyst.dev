@@ -43,7 +43,7 @@ a `#[bits]` struct type takes only a value of that type, so a call that
 gives two such arguments in the wrong order, or an integer there, is an
 error, and `bitcast` gives the struct from an integer, as
 [Values](/docs/enums-and-bit-structs/#values) gives. A function cannot
-change its parameters, because a `mut` parameter is not implemented now.
+change its parameters: it changes memory through an `@var` address.
 
 The signature gives the access of each address and slice parameter:
 `@var T` where the function, or a function that it calls, stores through
@@ -674,11 +674,13 @@ condition gives a linear value away, each path of the body must leave the
 loop with `break` or `return`.
 
 The statements `acknowledge() else { return }` and `acknowledge()?` drop
-the value of `.Some`, so they are errors with a linear value. An `Option`
-local or parameter of a linear type, a `match` on such an `Option`, a
-local `var`, a module constant or variable, and memory of a linear type, a
-`linear` plain struct with fields, and a `linear` enum are not implemented
-now.
+the value of `.Some`, so they are errors with a linear value. A local
+`var` and a module constant of a linear type are errors: an assignment
+would lose the value of the `var`, and each use of the constant would give
+a new value. A `linear` plain struct with fields and a `linear` enum are
+also errors. An `Option` local or parameter of a linear type, a `match` on
+such an `Option`, a module variable, and memory of a linear type are not
+implemented now.
 
 ### Lending a linear value
 
@@ -848,6 +850,53 @@ functions. It cannot be naked or the entry, and it cannot have an `asm`
 block that does not return, as
 [Physical registers](/docs/assembly/#physical-registers) gives.
 
+A call of an inline function also copies the inline functions that it calls,
+so the code can double at each function of a chain. Thus the copies have
+limits:
+
+- All the copies of a build have at most 262,144 statements, values, and
+  lines of `asm` blocks. A value is each operator, call, constant, and name
+  of an expression, and each pattern of a `match` on an integer or an enum.
+  A store of a literal of at most 4096 bytes also counts its size divided
+  by its alignment, because the code can have that number of stores of its
+  zero bytes. One inline function has the same limit with the copies in it,
+  also when no function calls it.
+- Inline calls nest at most 16 levels deep, from the first inline function
+  to the last one.
+
+The error is at the call that passes the limit. The body of `wait` has
+32,000 lines, so a copy of `wait_more` has 128,000, and the third copy
+passes the limit:
+
+```wyst fails
+#[inline]
+fn wait() {
+  asm {
+    for i in 0 ..< 32_000 {
+      nop
+    }
+  }
+}
+
+#[inline]
+fn wait_more() {
+  wait()
+  wait()
+  wait()
+  wait()
+}
+
+fn wait_long() {
+  wait_more()
+  wait_more()
+  wait_more()
+}
+```
+
+```text
+main.wyst:21:3: error: the copies of inline functions in the build have more than 262144 statements, values, and `asm` lines, with this copy of `wait_more`
+```
+
 An inline function has the section of its module and the EL of that
 section, as [Function sections](/docs/layout-files/#function-sections)
 gives. Thus a call of an inline function cannot cross the boundary of
@@ -874,16 +923,11 @@ main.wyst:8:10: error: `main.quad` of `.el0` calls `main.twice` of `.text`, but 
 ## Which functions get code
 
 The compiler checks every function. It generates code only for the
-functions that the entry, the exception vector table, or a
+functions that the entry, an exception vector table, or a
 [function symbol](/docs/layout-files/#function-symbols) of the layout can
 reach, through calls and `@`. Thus a module can keep a function that the program does not
 use, at no cost.
 
-These forms are not implemented now:
-
-- methods (`fn T.f`) and generic functions;
-- the parameter mode `mut`;
-- a parameter in a register, such as `x: u64 in x0`;
-- named arguments of a function.
-
-Named arguments are only for register writes now.
+Generic functions are not implemented now. A call gives the arguments in
+the order of the parameters, with no names. Named arguments are only for
+register writes.

@@ -164,7 +164,7 @@ fn twice(x: u8) -> u8 {
 
 An arm can have two patterns, with `,` between them, as in
 `.Some(_), .None`. Such an arm runs for each variant, so no pattern of it
-gives a local:
+gives a local, and its code comes one time, with no test:
 
 ```wyst
 var seen: u64 = 0
@@ -284,8 +284,7 @@ main.wyst:10:20: error: expected Option<u64>, found Option<u8>
 
 A variant takes its type from the other operand, so the checker checks
 the right operand first, but the code computes the left operand first.
-Thus `.Some(v)` as the left operand of `==` or `!=` is not implemented
-now:
+Thus `.Some(v)` as the left operand of `==` or `!=` is an error:
 
 ```wyst fails
 fn first(found: Option<u64>) -> bool {
@@ -294,7 +293,7 @@ fn first(found: Option<u64>) -> bool {
 ```
 
 ```text
-main.wyst:2:10: error: a variant with a value as the left operand of `==` is not implemented now; write `x == .Some(v)`
+main.wyst:2:10: error: a variant with a value cannot be the left operand of `==`; write `x == .Some(v)`
 ```
 
 ## Must-use
@@ -556,8 +555,7 @@ fn map() -> Option<u64> {
 main.wyst:22:13: error: the `undo` block that this return of `.None` runs uses linear local `frame`, which this path gave away at main.wyst:20:38
 ```
 
-`undo` in a block of an `if` or `match` value is not implemented now.
-The value of the block can be the `.None` of a `return` after the end of
+`undo` in a block of an `if` or `match` value is an error. The value of the block can be the `.None` of a `return` after the end of
 the block, and the scope of the name ends with the block, so no block
 would run. Declare the name in a block of an `if` or `match` statement,
 and `return` there.
@@ -860,9 +858,11 @@ keeps no old byte. A [struct literal](/docs/structs/#struct-literals) can
 name an `Option` field, as in
 `store(own, { count = 1, hover = .Some(3) })`.
 
-`load` reads the tag and then the value at one address. An address with
-a call or a register read, as in `load(@column(slot).back)`, goes to a
-new local first, so the call runs one time, before the two reads:
+`load` reads the tag and the value at one address. An address with a call,
+a register read, a `load`, or a read of a module variable, as in
+`load(@column(slot).back)`, goes to a new local first, so the code computes
+it one time, before the two reads. A naked function has no frame for the
+local, so such an address there is an error:
 
 ```wyst
 struct Column {
@@ -1204,5 +1204,4 @@ that is not a value, an `Option` of a plain struct in a module variable
 and as a module constant, a module constant of an `Option` of an
 address, a module constant or variable of an `Option` with no type, a
 value of an `Option` in a constant table, other than `.None` of an
-`Option` of an address, and an `Option` parameter of a naked function
-are not implemented now.
+`Option` of an address, are not implemented now.

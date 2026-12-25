@@ -3,7 +3,7 @@ title: Keywords and builtins
 summary: Each reserved word, builtin name, attribute, and positional word, and what exists now.
 ---
 
-The 21 keywords are reserved. No other word is reserved, but a
+The 18 keywords are reserved. No other word is reserved, but a
 declaration, an import, a parameter, and a local cannot take a builtin
 name. A field and an argument can.
 
@@ -13,10 +13,9 @@ name. A field and an argument can.
 | --- | --- | --- |
 | `import` | Imports a module. | yes |
 | `pub` | Exports a declaration. | functions, constants, constant tables, plain and `#[bits]` structs, enums, and system registers |
-| `fn` | Declares a function. | yes, without methods and type parameters |
+| `fn` | Declares a function. | yes, without type parameters |
 | `struct` | Declares a struct. | plain, `#[register_map]`, and `#[bits]` structs |
 | `enum` | Declares an enum. | with a backing type and a tag for each variant: the type of a bit field, a module constant, a module variable, a parameter, a local, a result, a field of a plain struct, and the value of `Some`; an enum with values, such as `Row(u64) = 5`, of each of these but a bit field |
-| `interface` | Declares an interface: a set of methods. A type implements it by having the methods. | no |
 | `const` | Declares a constant or a local. | yes |
 | `var` | Declares a variable. | module variables, and locals of `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value |
 | `if` | Runs a block when a condition is true. | yes |
@@ -26,10 +25,8 @@ name. A field and an argument can.
 | `continue` | Starts the next pass of a loop. | yes |
 | `return` | Leaves a function. | yes |
 | `match` | Selects a block by the value or the variant of a value. | on an unsigned integer, an enum, an enum with values, an `Option`, and a `Result`, as a statement and as a value; a pattern in `.V(p)`, `.Some(p)`, `.Ok(p)`, and `.Err(p)` is a new local or `_` |
-| `goto` | Jumps to a label. | no |
-| `mut` | A parameter mode, also marked at the call site. | no |
 | `xfer` | A parameter mode that takes ownership, also marked at the call site. | yes, on a parameter of a linear type |
-| `linear` | A type whose values the declaring module must consume. | only on a `#[bits]` struct |
+| `linear` | A type whose values the declaring module must consume. | on a `#[bits]` struct, and on a plain struct with no fields |
 | `asm` | An assembly block. | yes |
 | `undo` | The block of a `const` that runs before each later return of `.None`. | yes, in a function with an `Option` result |
 
@@ -46,7 +43,6 @@ name. A field and an argument can.
 | `true`, `false` | The values of `bool`. | yes |
 | `len` | The length of a slice or of a `string`, a `u64`. | yes |
 | `size_of` | The size of a type in bytes. | for `u8` to `u64`, `i8` to `i64`, an enum, an `Option` in memory, a plain struct, a `#[bits]` struct, and an array of them |
-| `align_of` | The alignment of a type in bytes. | no |
 | `field_offset` | The offset of a field of a plain struct. | yes |
 | `static_assert` | Checks a constant condition. | yes |
 | `trap` | Stops the program with `brk #0`. | yes |
@@ -69,7 +65,8 @@ name. A field and an argument can.
 | `#[mmio(address, stride)]` | `const` | An array of devices. |
 | `#[sysreg]` | `const` | A system register of the A64 tables. |
 | `#[sysreg(S3_5_C15_C1_3, el2)]` | `const` | An implementation-defined system register, by its encoding and the lowest EL that can access it. |
-| `#[vector_table]` | `const` | The EL1 exception vector table. |
+| `#[vector_table]` | `const` | The exception vector table of EL1. |
+| `#[el2]` with `#[vector_table]` | `const` | The exception vector table of EL2. |
 | `#[file("path")]` | `const` | The bytes of a file as the value of a `string` or `[N]u8` constant. |
 | `#[big_endian]` | field, register | Bytes in big-endian order. |
 | `#[below(n)]` | field | A limit: a load traps on a value that is not below `n`. |
@@ -82,8 +79,7 @@ Attribute names are not reserved.
 These words have a meaning only in one position, and they are ordinary
 names elsewhere:
 
-- `in`: in `for x in`, in `name in xN` of an `asm` input, and in
-  `name: T in xN` of a parameter or a local, which is not implemented now;
+- `in`: in `for x in`, and in `name in xN` of an `asm` input;
 - `at`: the offset of a register or the bits of a field;
 - `readonly`, `writeonly`, `readwrite`: the access kind of a register;
 - `scratch`: in `scratch name` of an `asm` block, which gives the block a

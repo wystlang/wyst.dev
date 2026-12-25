@@ -38,8 +38,8 @@ struct Link {
 }
 ```
 
-A slice is never in memory, so it is not a field type, and other field
-types, such as `@bool`, are not implemented now:
+A slice is never in memory, so it is not a field type. The address of
+another type, such as `@bool`, is also an error:
 
 ```wyst fails
 struct Text {
@@ -109,7 +109,7 @@ the type of a device of another module, as
 Each module that imports the module uses each field of a `pub` struct, so
 a field of a plain struct or of a `#[bits]` struct that is not `pub`, of
 an array of one, or of an `Option` of one, would give it the fields of
-that struct. Such a field is not implemented now:
+that struct. Such a field is an error:
 
 ```wyst fails
 struct Hidden {
@@ -123,11 +123,11 @@ pub struct Record {
 ```
 
 ```text
-main.wyst:7:11: error: struct `Hidden`, which is not `pub`, as a field of a `pub` struct is not implemented now
+main.wyst:7:11: error: a field of a `pub` struct cannot have struct `Hidden`, which is not `pub`, in its type
 ```
 
 For the same reason, these uses of a plain struct or a `#[bits]` struct
-that is not `pub` are not implemented now: a value of it in a `pub`
+that is not `pub` are errors: a value of it in a `pub`
 function, as [Struct values](#struct-values) gives; a `pub` constant
 table of it, or of an array of it; and a `pub` constant of a `#[bits]`
 one.
@@ -482,8 +482,9 @@ main.wyst:6:24: error: the checker cannot prove that the value of `.Some` of a f
 The address `@p.f` of a field with a limit keeps the limit, as the
 address of a big-endian field keeps the byte order. It is not a `@u64`,
 because a store through such an address would need no proof. A limit on
-a signed field, such as an `i64` or an `Option<i64>` field, and on an
-array of `Option`, is not implemented now.
+an `iN` field, such as an `i64`, is an error, because a limit is a number
+with no sign. A limit on an `Option<iN>` field and on an array of `Option`
+is not implemented now.
 
 A field can be [big-endian](#big-endian-fields) and have a limit, with
 the two attributes in each order. The limit is of the normal integer:
@@ -832,11 +833,11 @@ fn use_marks() {
 `linear` before such a struct makes a value that stands for a duty or a
 proof, such as the lock that the CPU holds, as
 [Lending a linear value](/docs/functions/#lending-a-linear-value) gives.
-A local `var` and an `Option` of a struct with no fields are not
-implemented now, and neither is an argument of it that is a call or an
-`if` or `match` value. `load` of a struct with no fields is not
-implemented now either, because it would make no code, and the code of
-its address, which can trap, would not run. `{}` gives the value.
+A local `var` and an `Option` of a struct with no fields are errors, and
+so is an argument of it that is a call or an `if` or `match` value. `load`
+of a struct with no fields is also an error, because it would make no
+code, and the code of its address, which can trap, would not run. `{}`
+gives the value.
 `const x = f()` keeps the value of a call:
 
 ```wyst fails
@@ -854,7 +855,7 @@ fn use_mark() {
 ```
 
 ```text
-main.wyst:10:8: error: a call or an `if` or `match` value as an argument of Mark, a struct with no fields, is not implemented now; `const x = value` keeps it
+main.wyst:10:8: error: an argument of Mark, a struct with no fields, is `{}` or a local, not a call or an `if` or `match` value; `const x = value` keeps it
 ```
 
 ## Struct values
@@ -878,8 +879,28 @@ each field that it does not name is 0. Thus the literal names each
 `flags = {}`, as a [literal of `store`](#struct-literals) does. `v.f`
 reads field `f` of a local or a parameter `v`, and `f().y` reads field
 `y` of the struct of a call, which runs one time. `load` of the struct
-gives the value, with one load for each field, also at an address with a
-call, and `load(p).f` loads one field:
+gives the value, with one load for each field, and `load(p).f` loads one
+field. For a struct of two or more fields, the code computes an address
+with a call, a register read, a `load`, or a read of a module variable one
+time, before the loads. Thus each field comes from the same element, also
+in a `store` that changes what the address reads:
+
+```wyst
+struct Cell {
+  next: u64
+  value: u64
+}
+
+const base: u64 = 0x4100_0000
+const cells: @var [4]Cell = bitcast(base)
+
+// The new `next` and `value` of `p` come from one element.
+fn follow(p: @var Cell) {
+  store(p, load(@cells[load(@p.next) & 3]))
+}
+```
+
+A call takes a loaded struct, or one field of it:
 
 ```wyst
 struct Answer {
@@ -1014,14 +1035,14 @@ each register.
 
 A literal names the fields in any order, but the value has them in the
 order of the declaration. Thus a literal in another order with a call or
-a register read is not implemented now, because the calls and the reads
-would not run in the order of the source. A module variable of a
+a register read is an error, because the calls and the reads would not run
+in the order of the source. A module variable of a
 struct, also in an `Option`, is not implemented now.
 
 A parameter or a result of a `pub` function that is a value of a plain
 struct or of a `#[bits]` struct that is not `pub`, also in an `Option`,
-is not implemented now, because it would give another module the fields
-of that struct. This is also true for a
+is an error, because it would give another module the fields of that
+struct. This is also true for a
 [struct with no fields](#structs-with-no-fields). It has no fields to
 give, but a struct that is not `pub` is local to its module, and a value
 of it would take the struct to another module. Make the struct `pub`, as
@@ -1039,5 +1060,5 @@ pub fn moved(by: u64, p: Point) -> u64 {
 ```
 
 ```text
-main.wyst:6:26: error: a value of struct `Point`, which is not `pub`, in a `pub` function is not implemented now
+main.wyst:6:26: error: a `pub` function cannot take or give a value of struct `Point`, which is not `pub`
 ```

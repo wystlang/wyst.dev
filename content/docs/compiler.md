@@ -73,7 +73,7 @@ target, such as `kernel.boot`.
 ## What the build makes
 
 - The compiler checks every function and every constant. It generates
-  code only for the functions that the entry, the exception vector table,
+  code only for the functions that the entry, an exception vector table,
   or a function symbol of the layout can reach, through calls and `@`.
 - The image holds only the strings and the constant tables that the code
   of these functions uses, and each string that such a table holds. Thus
@@ -136,7 +136,7 @@ functions:
 - The symbol of a module variable is `module.var`, an object symbol.
 - The symbol of a constant table in the image is `module.table`, an
   object symbol. A table that the image does not hold has no symbol.
-- The symbol of the vector table is `module.name`, a function symbol of
+- The symbol of a vector table is `module.name`, a function symbol of
   0x800 bytes.
 - A `pub` item has a global symbol. The other items have local symbols.
 - Each layout symbol is an absolute global symbol.

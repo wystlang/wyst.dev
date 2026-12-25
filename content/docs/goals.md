@@ -4,7 +4,7 @@ summary: What Wyst is for, the rules that keep it small, and what it leaves out.
 ---
 
 The goal of Wyst is low-level code that a reader can read and reason about.
-The language has 21 keywords and about 25 builtin names, and it aims
+The language has 18 keywords and about 25 builtin names, and it aims
 to have no feature that kernel code does not use. The programmer writes
 only what the compiler cannot infer.
 
@@ -61,8 +61,7 @@ compiler infers the rest from the body:
 - Each value result, address result, `Option` result, and `Result`
   result of a call must be used. A linear value must also be used, and an
   unread binding does not count as a use.
-- Interface methods use named parameters. There are no function pointer
-  types. Interfaces are not implemented now.
+- There are no function pointer types.
 - An `else` block that must exit replaces manual unwrap arms. No keyword
   marks the unwrap: `const x = f()` keeps the `Option` or the `Result`,
   and `else`, `?`, or a `match` with the patterns of its variants unwraps
@@ -85,9 +84,7 @@ already proved:
 - The file is the module, as in Zig. A directory only groups modules.
 - `struct` and `enum` name themselves. There is no `type` keyword.
 - `for` is the one loop. `for cond {}` loops on a condition.
-- Labels are `name:`, and `goto` jumps to them.
 - `import name path` gives an alias.
-- A type implements an interface by having its members.
 - `_ = v` consumes a value.
 - Fields have no visibility. The programmer, not the compiler, keeps the
   invariants of a type. `linear` stays sound, because only the declaring
@@ -100,14 +97,17 @@ already proved:
 - Stack setup and memory barriers are `asm` lines.
 - Layouts are a separate file format that the build reads, as `go.mod` is.
 
-Labels, `goto`, and interfaces are not implemented now.
-
 ## Not in the language
 
 These have no user in the kernel. Each one needs a user and a design
 change before it enters:
 
 - concurrency clauses, contracts, and compile-time meta-operations;
+- labels and `goto`: `break`, `continue`, and `return` leave a block;
+- a `mut` parameter: a function changes memory through an `@var` address;
+- interfaces, methods, and named arguments of a function: the build
+  selects the module of a target, and a `match` selects a function;
+- `align_of`, and a register for a parameter or a local, `in xN`;
 - a protocol for interactive outcomes: `Result`, `match`, and `?` do this
   work;
 - staged specialization (`comptime`, `where`) and conditional compilation

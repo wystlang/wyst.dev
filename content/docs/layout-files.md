@@ -67,7 +67,11 @@ and the layout names it.
 - Each instruction is 4 bytes, so a `code` section needs an alignment of
   at least 4.
 - Each section must fit in its region and must not overlap another
-  section. A `data` or `bss` section must be in a `readwrite` region.
+  section. A section whose aligned start would be at or above 2^64 does
+  not fit. A `data` or `bss` section must be in a `readwrite` region.
+- The order of the lines can be different from the order of the addresses.
+- A layout has at most 1024 sections. The error is at the line of the
+  first section above the limit.
 - For `wync build --raw`, all sections must be in one region, so that the
   [raw image](/docs/elf-output/#raw-image) holds no gap between two
   regions.
@@ -83,8 +87,9 @@ and the layout names it.
 | `.text` | Functions | A `code` section. |
 | `.rodata` | The strings and the constant tables that the code uses, and each string that such a table holds, each string its `u64` length and then its bytes | A `rodata` section, with an alignment of at least 8 when it holds a string, and at least the alignment of each table in it. |
 | `.data` | Module variables | A `data` section, with an alignment of at least the largest variable. |
-| `.vectors` | The exception vector table | A `code` section, with an alignment of at least 0x800. |
-| `.name` | The functions of a line `functions m in .name`, and the functions with `#[section(.name)]` | A `code` section other than `.vectors`. |
+| `.vectors` | The exception vector table of EL1 | A `code` section, with an alignment of at least 0x800. |
+| `.vectors_el2` | The exception vector table of EL2 | A `code` section, with an alignment of at least 0x800. |
+| `.name` | The functions of a line `functions m in .name`, and the functions with `#[section(.name)]` | A `code` section other than `.vectors` and `.vectors_el2`. |
 
 The other sections stay empty. The build always needs `.text`. It needs
 another section only when the program puts something in it.
@@ -94,7 +99,7 @@ another section only when the program puts something in it.
 The line `functions m in s` puts the code of each function of each module
 whose path starts with `m.` in the section `s`, in place of `.text`. `m`
 is a module path, as in an import, and `s` is a `code` section other than
-`.vectors`. Thus `functions drivers in .el0` puts the code of
+`.vectors` and `.vectors_el2`. Thus `functions drivers in .el0` puts the code of
 `drivers.display` and of `drivers.serial.uart` in `.el0`, but not the code
 of a module `drivers`.
 `#[section]` on a function wins over the line, as
@@ -179,7 +184,7 @@ The section of a function gives each rule of EL0 for it, not its module.
 The code of a function of `.el0` runs only at EL0, so it makes no address
 of memory from an integer, as
 [Points of trust](/docs/addresses/#points-of-trust) gives, and it is not
-the entry of the layout, an entry of the vector table, or an `#[el2]`
+the entry of the layout, an entry of a vector table, or an `#[el2]`
 function, as [Sections](/docs/boot-and-exceptions/#sections) gives. A
 function that `#[section]` puts in another section has the rules of that
 section, also in a module of `.el0`. An entry of the layout in `.el0` is an

@@ -9,7 +9,7 @@ An enum gives names to values, in place of numbers: the values of a bit
 field, and kinds, such as the kinds of a kernel object. It has a backing
 type `uN`, and each variant has a tag, the integer after `=`, that fits
 in it. An enum without a backing type, a variant without a tag, and a tag
-that is not an integer literal are not implemented now:
+that is not an integer literal are errors:
 
 ```wyst
 enum Shareability: u2 {
@@ -184,8 +184,8 @@ fn under(slot: u64, x: u64) -> Button {
 ```
 
 The value of a variant is `u8` to `u64`, `i8` to `i64`, or an enum
-without values of `u8` to `u64`, so that memory holds it. A variant with
-two or more values is not implemented now. A value of `i8`, `i16`, or
+without values of `u8` to `u64`, so that memory holds it. A variant has at
+most one value. A value of `i8`, `i16`, or
 `i32` keeps its sign in memory:
 
 ```wyst
@@ -277,7 +277,7 @@ values are equal. A value from memory keeps only the bits of the type of
 the value of its variant, as for `match`, and a tag that no variant has
 holds no value. `x == .V` of a variant without a value reads only the tag
 of `x`. `.V(v) == x`, with the variant with a value as the left operand,
-is not implemented now: write `x == .V(v)`, as `closing` does:
+is an error: write `x == .V(v)`, as `closing` does:
 
 ```wyst
 enum Button: u8 {
@@ -746,9 +746,8 @@ main.wyst:3:23: error: struct `Entry` of module `platform.entries` is not `pub`
 ```
 
 Thus a `pub` function that takes or gives a value of such a struct, also
-in an `Option`, and a `pub` constant or constant table of it, are not
-implemented now, because each would give another module the fields of
-the struct, as for a plain struct in
+in an `Option`, and a `pub` constant or constant table of it, are
+errors, because each would give another module the fields of the struct, as for a plain struct in
 [pub structs](/docs/structs/#pub-structs). Make the struct `pub`:
 
 ```wyst fails
@@ -761,7 +760,7 @@ pub const ready: Mode = { READY = true }
 ```
 
 ```text
-main.wyst:6:18: error: a `pub` constant of struct `Mode`, which is not `pub`, is not implemented now
+main.wyst:6:18: error: a `pub` constant cannot have struct `Mode`, which is not `pub`, in its type
 ```
 
 A `linear` register map is an error, because a register map is not a

@@ -115,8 +115,8 @@ fn start(base: u64, size: u64) {
   has a body on more than one line, or when they are of different kinds.
   The kinds are a one-line guard, such as `if c { return }`; a jump, which
   is `return`, `break`, or `continue`; and each other one-line statement.
-  `goto` is not implemented now. A jump in a block of two statements or
-  less stays directly after the statement above it.
+  A jump in a block of two statements or less stays directly after the
+  statement above it.
 - A one-line `const` stays directly above the next statement when that
   statement uses its name on its first line.
 - The author can add a blank line between other statements. A run of

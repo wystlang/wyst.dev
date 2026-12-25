@@ -358,7 +358,9 @@ five instructions.
 
 A naked function has no frame, so the home of its parameter N is `xN`. A
 call in it takes these parameters in order, so each argument is already in
-its register. A call of a naked function puts its arguments in `x0` to
+its register. After a parameter `_`, the call moves each named parameter to
+a lower register, from the first to the last, and then makes the other
+arguments. A call of a naked function puts its arguments in `x0` to
 `x7`, as each call does, and is then one `b`, because the callee does not
 return.
 
@@ -530,7 +532,7 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | `~x` | One `mvn`, and one `ubfx` for a type below 64 bits. |
 | `a == b` as a value | `cmp` and `cset`. |
 | An `if` or `for` condition | One branch: `tbz` or `tbnz` for a one-bit field, `cmp` and `b.cond` for a comparison, and `cbz` or `cbnz` for another value. `x == 0` and `x != 0` are `cbz` or `cbnz` on `x`, and `tbz` or `tbnz` when `x` is `y & c` with one bit in the constant `c`. `!` adds no instruction. |
-| An `if` or `match` value | The code of the statement, and each block puts its value in one register: the home of the local, x0 for `return`, or a scratch register. A value in two or more registers, an `Option`, a `Result`, an enum with values, or a slice, is in x0 and the registers after it, as a result is. A `match` value without `_` has a `brk #0` for a value that no variant has. |
+| An `if` or `match` value | The code of the statement, and each block puts its value in one register: the home of the local, x0 for `return`, or a scratch register. A value in two or more registers, an `Option`, a `Result`, an enum with values, or a slice, is in x0 and the registers after it, as a result is. A `match` value without `_` has a `brk #0` for a value that no variant has. A `match` whose one body runs for each value computes the value, and then has the body with no compare and no branch. |
 | A loop with a condition | The test is after the body, so each pass has one branch. |
 | `break`, `continue` | One `b`. `if c { break }` and `if c { continue }` are one branch on `c`, as a condition is. A `continue` at the end of a loop body adds no code. |
 | A range loop | Its variable and its end are in homes. The test is `cmp` and `b.lo`. A constant end that fits in the `cmp`, such as `0 ..< 512`, has no home. |
@@ -670,12 +672,13 @@ and `i` in `x1`, so the load of `element` is `ldr x0, [x0, x1, lsl #3]`.
 ## Linking
 
 The linker puts each function in its section, in this order: the entry,
-then each function of the vector table in entry order, then the function
+then each function of the vector table of EL1 and then of that of EL2, in
+entry order, then the function
 of each [function symbol](/docs/layout-files/#function-symbols) of the
 layout in file order, then the other functions breadth first. Each
 function adds its new callees and the new functions that it takes with
 `@` to the end of the order, in the order of their first use. A function
-that the entry, the vector table, and the function symbols of the layout
+that the entry, the vector tables, and the function symbols of the layout
 do not reach gets no code. `.rodata` holds only the strings and the
 constant tables whose address the code of the reached functions takes,
 and each string that such a table holds. The strings come first, and
