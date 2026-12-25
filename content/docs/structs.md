@@ -460,9 +460,10 @@ main.wyst:6:23: error: the checker cannot prove that the value of a field with a
 
 At an `Option` field with a limit, the value of `.Some` needs the proof,
 and `.None` needs none. The `load` of a field with the same or a smaller
-limit has it. The `Option` of a call, of a parameter, of a `var`, or of an
-`if` or `match` value has no proof of its value, so take the value first
-and test it:
+limit has it. A module variable has it when its first value and each
+write have it. The `Option` of a call, of a parameter, of a local `var`, or
+of an `if` or `match` value has no proof of its value, so take the value
+first and test it:
 
 ```wyst fails
 struct Column {
