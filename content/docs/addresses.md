@@ -737,11 +737,11 @@ fn root_of(domain: u64) -> u64 {
 }
 ```
 
-No address points to a local, because `@` of a local is not implemented
-now. Thus the address that a function gives stays valid after the call:
-it comes from a parameter, from `bitcast`, also as a [view](#views) of
-another address, from `@c` of a constant table, from a `load`, or from a
-module variable. A call statement that drops the address is an error, as
+The address that a function gives stays valid after the call: it comes
+from a parameter without `lend`, from `bitcast`, also as a [view](#views)
+of another address, from `@c` of a constant table, from a `load`, or from
+a module variable. It never points to a local array, as
+[Lent addresses](#lent-addresses) gives. A call statement that drops the address is an error, as
 for a value result.
 
 A result can also be an `Option` of an address, as memory can. `else`,
@@ -842,6 +842,95 @@ main.wyst:6:27: error: an address as the result of a `pub` function has an integ
 The result type gives the access, so a `store` through the result of a
 call needs an `@var` result, also in another module, as
 [Read-only addresses](#read-only-addresses) gives.
+
+## Lent addresses
+
+A lent address is an address or a slice that the function cannot keep. It
+has two sources: `@a` of a
+[local array](/docs/constants-and-variables/#local-arrays) `a`, whose
+memory ends with its block, and a parameter with `lend` before its type:
+
+```wyst
+const digit_count: u64 = 20
+
+fn digits(out: lend @var [digit_count]u8, value: u64) -> u64 {
+  var rest = value
+
+  for i in 0 ..< digit_count {
+    store(@out[digit_count - 1 - i], truncate('0' + rest % 10))
+    rest = rest / 10
+
+    if rest == 0 {
+      return i + 1
+    }
+  }
+
+  return digit_count
+}
+
+fn width(value: u64) -> u64 {
+  var text: [digit_count]u8
+  return digits(@text, value)
+}
+```
+
+`lend` says that the function does not keep the address, and the compiler
+makes sure of that in the body of the function. The call has no word, and
+the parameter takes each other address too. The compiler checks each
+function alone: a call reads only the signature of the callee.
+
+The address of a field or an element of a lent address, a view or a slice
+of it, and a `const` with one of these are lent addresses too. A lent
+address is:
+
+- the operand of `load`, `store`, `len`, `==`, and `!=`;
+- the operand of `bitcast` to another address or slice, which is a view;
+- the head of a `for`;
+- an [input of an `asm` block](/docs/assembly/#address-inputs);
+- the value of a `const` local;
+- the argument of a `lend` parameter.
+
+Each other use is an error at its place, because the address could then
+live after the call:
+
+```wyst fails
+var last: Option<@u64> = .None
+
+fn read(value: lend @u64) -> u64 {
+  last = .Some(value)
+  return load(value)
+}
+```
+
+```text
+main.wyst:4:16: error: this address is lent: it comes from a local array or from a `lend` parameter, so the function cannot keep it here
+```
+
+These uses are such errors: a result, a value that `store` writes, also as
+a field of a literal, the value of a module variable, of a local `var`, or
+of `.Some`, the value of a block of an `if` or `match` value, and `bitcast`
+to a `u64`. A function whose parameter has no `lend` can keep its argument:
+
+```wyst fails
+fn first(bytes: @[4]u8) -> u8 {
+  return load(@bytes[0])
+}
+
+fn scratch() -> u8 {
+  var bytes: [4]u8
+  return first(@bytes)
+}
+```
+
+```text
+main.wyst:7:16: error: this address is lent, and `main.first` can keep it, because parameter 1 has no `lend`
+```
+
+`lend` before a type that is not an address of memory or a slice is an
+error, and `lend` before an `Option` of an address is not implemented now.
+A naked function, and a function with an `asm` block that does not return,
+have no `lend` parameter, because their lines can keep the register of a
+parameter.
 
 ## Slices
 

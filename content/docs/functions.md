@@ -59,7 +59,9 @@ to an `@T` parameter, but a read-only address, such as the address of a
 constant table or of a byte of a string, is not an argument of an `@var`
 parameter, as [Read-only addresses](/docs/addresses/#read-only-addresses)
 gives. The compiler checks each access in one function, and it infers no
-store through a parameter.
+store through a parameter. `lend` before the type, as in
+`bytes: lend @[]u8`, says that the function does not keep the address, as
+[Lent addresses](/docs/addresses/#lent-addresses) gives.
 
 No call starts the entry, so no string literal gives its parameters, and
 a `string` parameter of the entry, also in an `Option` or a `Result`, is

@@ -456,7 +456,9 @@ or when a function that is not naked or a
 [function symbol](#function-symbols) takes its address, so that a thread
 can start there. The build fails when such a function can use more than
 `N` bytes with its calls, as [the stack](/docs/boot-and-exceptions/#the-size-of-the-stack)
-gives. A layout without `stack` has no such check.
+gives. The bytes of a function include its
+[local arrays](/docs/constants-and-variables/#local-arrays) and those of
+each inline copy in it. A layout without `stack` has no such check.
 
 With this layout:
 

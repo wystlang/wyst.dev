@@ -291,6 +291,20 @@ fn copy(record: @[2]u64) -> u64 {
 main.wyst:3:5: error: input `record` is an address, so a line names it only as the base of the memory operand of a load or a store
 ```
 
+An input takes a [lent address](/docs/addresses/#lent-addresses), such as
+the address of a local array, because it does not go out of the block:
+
+```wyst
+fn pair(first: u64, second: u64) -> u64 {
+  var words: [2]u64
+  asm(words = @words, first, second) {
+    stp first.x, second.x, [words]
+  }
+
+  return load(@words[0]) ^ load(@words[1])
+}
+```
+
 A block with an exception line takes an address as the `u64` of
 `bitcast`, as [Inputs](#inputs) gives:
 

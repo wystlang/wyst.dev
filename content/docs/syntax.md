@@ -13,7 +13,7 @@ The grammar is a parsing expression grammar: `/` is an ordered choice,
 
 ## Words
 
-Only the [18 keywords](/docs/words/#keywords) are reserved.
+Only the [19 keywords](/docs/words/#keywords) are reserved.
 A declaration, import, parameter or local cannot take a
 [builtin name](/docs/words/#builtin-names). Fields and arguments can. `_`
 alone discards and is never a name: a parameter or a loop variable `_`
@@ -94,7 +94,7 @@ Attrs      <- '#[' List(Name ('(' List(Expr) ')')?) ']'
 Fn         <- 'fn' Name TypeParams? Params ('->' Type)? Block
 TypeParams <- '<' List(Name (':' Path)?) '>'
 Params     <- '(' List(Param)? ')'
-Param      <- Name ':' 'xfer'? Type
+Param      <- Name ':' ('xfer' / 'lend')? Type
 
 Struct     <- 'linear'? 'struct' Name TypeParams? (':' Type)? '{' Field* '}'
 Field      <- Attrs* Name ':' ('[' Expr ']')? Name Type 'at' Expr ('{' Bits* '}')?   // register map
@@ -145,6 +145,7 @@ is read-only, as
 Block   <- '{' Stmt* '}'
 Stmt    <- Bind / If / For / Match / Jump / Assign / Expr ('else' Block)?
 Bind    <- 'const' Name (':' Type)? '=' Expr 'undo' Block
+         / 'var' Name ':' '[' Expr ']' Type              // a local array
          / ('const' / 'var') Name (':' Type)? '=' Expr ('else' Block)?
 If      <- 'if' Expr Block ('else' (If / Block))?
 For     <- 'for' (Name 'in' Expr (('..<' / '..=') Expr)? / Expr)? Block

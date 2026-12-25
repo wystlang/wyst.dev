@@ -387,7 +387,14 @@ sub sp, sp, #size
 ```
 
 There is one `stp` for each pair of home registers that the function uses,
-and `size` is the stack slot area, rounded up to 16 bytes. A `sub` holds at
+and `size` is the stack slot area, rounded up to 16 bytes. The area has the
+stack slots of the homes and then the
+[local arrays](/docs/constants-and-variables/#local-arrays), each in whole
+slots of 8 bytes. Arrays of blocks that do not overlap use the same slots.
+The statement of an array writes 0 in its slots, with `stp xzr, xzr` for
+each 16 bytes, or with a loop for an array that ends more than 512 bytes
+after `sp`. The address of an array is `sp` plus an offset, and a load or a
+store at a constant offset has `sp` as its base. A `sub` holds at
 most 4095, so a slot area larger than 4095 bytes is an error. The epilogue
 restores the pairs and ends with `ret`. Only a frame with a slot area
 first moves `sp` back to the last pair.
@@ -396,8 +403,8 @@ Two kinds of function save no registers:
 
 - A function that returns `never`. Control does not come back to its
   caller. Its prologue is only the `sub`.
-- A function without a `bl` and without homes in `x19` to `x28` or on the
-  stack. It has no prologue, and its epilogue is `ret`. A parameter in its
+- A function without a `bl`, without homes in `x19` to `x28` or on the
+  stack, and without a local array. It has no prologue, and its epilogue is `ret`. A parameter in its
   argument register is no such home, so a function whose `svc` comes after
   its last read of a parameter can save no register.
 

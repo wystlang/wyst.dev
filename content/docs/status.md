@@ -22,6 +22,8 @@ can use it. The language tour gives the rules and examples.
   [linear values](/docs/functions/#linear-values).
 - Define [plain structs](/docs/structs/) or [enums and bit structs](/docs/enums-and-bit-structs/).
   Read and write memory with [addresses and slices](/docs/addresses/).
+  Declare [local arrays](/docs/constants-and-variables/#local-arrays) in the
+  stack frame of a function.
   Use [index proofs](/docs/index-proofs/) to keep accesses in bounds.
 - Access [devices and register banks](/docs/registers/) and
   [system registers](/docs/system-registers/). Write [checked assembly](/docs/assembly/)
@@ -61,9 +63,11 @@ kernel needs it:
 | Form | Now |
 | --- | --- |
 | `for x in` a slice or an array of an enum with values or of an `Option` | Use `for i in 0 ..< len(s)` and `@s[i]`. |
-| A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value, such as a `string` that is not in an `Option`, or a `Result` | Use a `const`, put the `string` in an `Option`, or unwrap the `Result` with `else`, `?`, or `match`. |
+| A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, a struct value, and an array, such as a `string` that is not in an `Option`, or a `Result` | Use a `const`, put the `string` in an `Option`, or unwrap the `Result` with `else`, `?`, or `match`. |
 | A bound of a remainder against a local, such as `x % len(s)` against `len(s)` for `@s[x % len(s)]` | Put the remainder in a `const` local, and test it: `if at >= len(s) { return }`. |
 | A proof of an array index `x` from a test `x < n` when `n` is a module variable, when a value of `n` needs another such test, or when a local `var` or a module variable gets the value of `x`, and from `x <= n`, as [Tests against a parameter](/docs/index-proofs/#tests-against-a-parameter) gives | Compare `x` or `n` with a constant: `if x >= 8 { return }`. |
+| A first value of a local array, such as `var a: [2]u8 = [1, 2]` | The array starts as 0. Write it with `store`. |
+| `lend` before an `Option` or a `Result` of an address or of a slice | Unwrap it, and give the address to a `lend` parameter. |
 | `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
 | A module constant of an `Option` of a plain struct or of an address | Use a local `const`, or unwrap the `Option` with `else`, `?`, or `match`. |
 | A module constant or variable of an `Option` with no type, such as `const copy = port` with an `Option` constant `port` | Give it the type, as in `const copy: Option<u16> = port`. |
