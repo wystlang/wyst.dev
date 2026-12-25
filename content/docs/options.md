@@ -85,7 +85,7 @@ a `never` function such as `trap()`, `for {}`, or an `asm -> never` block.
 `find(table, 0) else { trap() }` drops the value of `.Some`. It states that
 the key must be in the table.
 
-`else` also takes the `load` of a field with a limit, as
+`else` also takes the `load` of an integer field with a limit, as
 [Fields with a limit](/docs/structs/#fields-with-a-limit) gives. The
 block runs in place of the trap when the value is not below the limit, so
 a bad value in memory that another domain writes does not stop the code:

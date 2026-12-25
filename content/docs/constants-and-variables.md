@@ -225,6 +225,10 @@ const fields: [2]Field = [{ name = "content-length", code = 1 }, { code = 2 }]
 main.wyst:6:66: error: the literal does not name field `name`, which holds a `string`, so it would be 0, which is the address of no string
 ```
 
+An address in a constant table is `bitcast` of a `u64` constant, or the
+start of a section of the layout, as
+[Section addresses](/docs/layout-files/#section-addresses) gives.
+
 ## Files of data
 
 `#[file("path")]` before a `string` constant or a constant table of type

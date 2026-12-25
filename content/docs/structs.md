@@ -353,7 +353,42 @@ does not trap on the bytes of the field, as
 [Options of struct values in memory](/docs/options/#options-of-struct-values-in-memory)
 gives. The attribute does not change the layout.
 
-The `load` of a field with a limit can have an `else` block. The block
+`#[below(n)]` before a field of type `Option<u8>`, `Option<u16>`,
+`Option<u32>`, or `Option<u64>` gives the value of `.Some` the limit `n`. A
+`load` of a `.Some` whose value is not below `n` traps, and a `.None` does
+not trap on the bytes of its value. Thus the value that `else`, `?`, or a
+`match` takes from the `load` proves an index:
+
+```wyst
+const pool: u64 = 4
+
+// `entry` is the entry of the pool that the column holds.
+struct Column {
+  #[below(pool)] entry: Option<u64>
+}
+
+fn mark(column: @Column, marks: @[pool]u64) -> u64 {
+  const entry = load(@column.entry) else { return 0 }
+  return load(@marks[entry])
+}
+
+fn take(column: @var Column, held: u64) {
+  for i in 0 ..< pool {
+    if held & (1 << i) == 0 {
+      store(@column.entry, .Some(i))
+      return
+    }
+  }
+
+  store(@column.entry, .None)
+}
+```
+
+Here the `else` block runs only for `.None`. A value that is not below the
+limit traps, also with an `else` block. A statement that does not read the
+value, such as `load(@column.entry) == .None`, does not test it.
+
+The `load` of an integer field with a limit can have an `else` block. The block
 runs in place of the trap when the value is not below the limit, and it
 must not reach its end, as the `else` block of an
 [Option](/docs/options/#unwrap-with-else) must. Thus a field whose bad
@@ -423,10 +458,32 @@ fn choose(strip: @var Strip, chosen: @u64) {
 main.wyst:6:23: error: the checker cannot prove that the value of a field with a limit is less than 16
 ```
 
+At an `Option` field with a limit, the value of `.Some` needs the proof,
+and `.None` needs none. The `load` of a field with the same or a smaller
+limit has it. A module variable has it when its first value and each
+write have it. The `Option` of a call, of a parameter, of a local `var`, or
+of an `if` or `match` value has no proof of its value, so take the value
+first and test it:
+
+```wyst fails
+struct Column {
+  #[below(4)] entry: Option<u64>
+}
+
+fn give(column: @var Column, entry: Option<u64>) {
+  store(@column.entry, entry)
+}
+```
+
+```text
+main.wyst:6:24: error: the checker cannot prove that the value of `.Some` of a field with a limit is less than 4
+```
+
 The address `@p.f` of a field with a limit keeps the limit, as the
 address of a big-endian field keeps the byte order. It is not a `@u64`,
 because a store through such an address would need no proof. A limit on
-a signed field, such as an `i64` field, is not implemented now.
+a signed field, such as an `i64` or an `Option<i64>` field, and on an
+array of `Option`, is not implemented now.
 
 A field can be [big-endian](#big-endian-fields) and have a limit, with
 the two attributes in each order. The limit is of the normal integer:
@@ -684,7 +741,23 @@ fn reset(log: @var Log) {
 }
 ```
 
-A literal of a struct of more than 4096 bytes is not implemented now.
+`{}` is a literal of a struct of each size, and writes 0 in each byte,
+padding included. A literal that names a field of a struct of more than
+4096 bytes is not implemented now. When 0 is correct for each fixed field,
+store `{}` and then each field whose value is not 0:
+
+```wyst
+struct Table {
+  root: u64
+  used: u32
+  entries: [1444]u32
+}
+
+fn start(table: @var Table, root: u64) {
+  store(table, {})
+  store(@table.root, root)
+}
+```
 
 A struct literal is also the value of a
 [constant table](/docs/constants-and-variables/#constant-tables) of a
