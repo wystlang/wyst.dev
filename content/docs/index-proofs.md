@@ -1184,6 +1184,41 @@ fn last(text: string) -> u8 {
 main.wyst:2:31: error: the checker cannot prove that the index is less than the length of `text`
 ```
 
+When the sum of the highest values of `a` and `b` fits in the type,
+`a + b` does not wrap, so `a` and `b` are at most a `const` local of the
+sum. Here `start` is at most `end`, because the two values are at most
+2^32 - 1 and 2^16 - 1:
+
+```wyst
+fn part(bytes: @[]u8, at: @u32, count: @u16) -> @[]u8 {
+  const start: u64 = widen(load(at))
+  const end = start + widen(load(count))
+  if end > len(bytes) {
+    return @bytes[..< 0]
+  }
+
+  return @bytes[start ..< end]
+}
+```
+
+A sum that can wrap gives no bound. A `u64` parameter has no highest value
+but that of its type:
+
+```wyst fails
+fn part(bytes: @[]u8, start: u64) -> @[]u8 {
+  const end = start + 8
+  if end > len(bytes) {
+    return @bytes[..< 0]
+  }
+
+  return @bytes[start ..< end]
+}
+```
+
+```text
+main.wyst:7:17: error: the checker cannot prove that the start of the slice is at most its end
+```
+
 The bytes of a string literal are an array of as many bytes, and
 `len` of a literal is a constant. Thus the checker proves an index, a
 start, and an end of a literal as for an array, from the
