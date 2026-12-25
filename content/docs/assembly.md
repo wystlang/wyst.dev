@@ -40,7 +40,10 @@ The conditions `hs` and `lo` are `cs` and `cc`.
 A barrier option is a number or its Arm name: `dsb sy` is `dsb #15`. A DC,
 IC, or TLBI operation of the A64 tables can use its Arm name, such as
 `tlbi vmalle1`. The tables have no other system operation, so a line such
-as `at s1e1r` is an error.
+as `at s1e1r` is an error. A line names a register exactly when the
+operation reads one: `dc zva` with no register is an error, because it
+would write zeros at address 0. `tlbi vae1is, xzr` gives the value 0. An
+operation of EL2, such as `tlbi alle1`, is an error at EL1.
 
 The compiler checks each line for the kernel at EL1, at EL2 in an
 [`#[el2]` function](/docs/boot-and-exceptions/#el2-functions), or at EL0
@@ -50,7 +53,9 @@ the lines of AES, of the polynomial multiplication of 64-bit elements, and
 of SHA-256 (`FEAT_AES`, `FEAT_PMULL`, and `FEAT_SHA256`), the lines of
 CRC-32 (`FEAT_CRC32`), the atomic instructions (`FEAT_LSE`) and the VHE
 registers (`FEAT_VHE`) of the Cortex-A76, the GICv3 CPU interface
-(`FEAT_GICv3`), and the PMUv3 (`FEAT_PMUv3`). An instruction or a system
+(`FEAT_GICv3`), and the PMUv3 (`FEAT_PMUv3`). It also takes the line `pacga`
+and the key registers of pointer authentication (`FEAT_PAuth`) of the Apple
+cores. An instruction or a system
 register that needs a higher exception level or another feature is an
 error. An inline function has the section of its module, as a line
 `functions m in s` of the layout gives, so the compiler checks it at EL0
@@ -83,6 +88,22 @@ fn crc(sum: u64, bytes: u64) -> u64 {
 }
 ```
 
+`pacga` is the only line of pointer authentication. It gives a code of a
+value and a modifier, with the key of the system registers `APGAKeyLo_EL1`
+and `APGAKeyHi_EL1`, in the high 32 bits of its result, and 0 in the low 32
+bits. Its registers have 64 bits. In a line with physical registers, the last
+one can be `sp`, but not `xzr`. The Cortex-A76 does not have the feature, and
+the compiler does not see on which CPU the code runs, so only code for an
+Apple core can use the line:
+
+```wyst
+fn sign(data: u64, modifier: u64) -> u64 {
+  return asm(data, modifier) -> tag {
+    pacga tag, data, modifier
+  }
+}
+```
+
 [SIMD lines](#simd-lines) gives where a line can name a SIMD register.
 
 ## Inputs
@@ -91,8 +112,8 @@ An input is `name = value`, or `name` alone, which is `name = name`. The
 value has a value type, or it is an address of memory, as
 [Address inputs](#address-inputs) gives. An untyped integer is a `u64`. A
 slice, a `string`, an `Option`, and the address of a register map are not
-inputs. A block has at most 9 inputs. A typed input, `name: T in xN`, is
-not implemented now.
+inputs. A block has at most 9 inputs. An input takes its type from its
+value, so `name: T in xN` is an error.
 
 [`bitcast`](/docs/addresses/#bitcast) of an `@var` address of memory, or
 of an `@var` slice, gives the address as a `u64`, so it is an input. A
@@ -425,7 +446,12 @@ index of an enclosing group. An expression with the index is a constant
 copy must fit the instruction and obey the register and memory rules.
 The compiler adds no instructions between copies, so you can pass the
 carry flag from one copy to the next. Groups can nest. The sum of
-iterations and repeated instructions in a block cannot exceed 65,536.
+iterations and repeated instructions is at most 65,536 in a block, and at
+most 262,144 in all the blocks of a build. A nested group with no
+iterations counts as one, and a block of an inline function counts one
+time. The limit of the copies of
+[Inline functions](/docs/functions/#inline-functions) counts its lines in
+each copy. The error is at the group or the line that passes the limit.
 
 ## What a line cannot do
 
@@ -609,9 +635,10 @@ is a `u64`, because a register holds 64 bits. `bitcast` gives a
 The inputs without `in` that are not in the homes of their locals are in
 the scratch registers, and an `svc` or an `hvc` can change `x0` to `x17`.
 Thus the compiler keeps each value that it needs after the block in a
-home while the block runs, as for a call. An output in a named register,
-`-> name in xN`, an output with a value, a `scratch` output, and a list of
-outputs, `-> (a, b)`, are not implemented now.
+home while the block runs, as for a call. The compiler gives the output
+its register, and a line gives it its value. Thus an output in a named
+register, `-> name in xN`, an output with a value, a `scratch` output, and
+a list of outputs, `-> (a, b)`, are errors.
 
 A `u64` output is in the register that its value goes to: the home of
 the local of a `const`, a `var`, or an assignment, `x0` for `return`, or

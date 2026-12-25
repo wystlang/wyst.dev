@@ -357,9 +357,11 @@ main.wyst:6:14: error: the address of a register map has no `var`, because each 
 
 A call in the place of `p`, as in `timer.at(address).COUNT.read()` above,
 runs one time: `modify` loads and stores at one address. A module
-constant, a module variable, a local `var`, and an `Option` of the
-address are not implemented now, and so is the address of a register map
-that is not `pub` as the result of a `pub` function.
+constant and a local `var` of the address are errors: a device or
+`bitcast` gives the address where a function needs it. The address of a
+register map that is not `pub` as the result of a `pub` function is also
+an error. A module variable and an `Option` of the address are not
+implemented now.
 
 ## Register banks
 

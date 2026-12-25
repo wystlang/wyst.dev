@@ -53,6 +53,9 @@ The checker knows the highest value of:
 - each value of a `uN` with N below 64, such as a parameter, a local
   `var`, a module variable, a field of a struct value, or the result of a
   call, which is at most 2^N - 1, the highest value of its type;
+- each such value of an enum without values or of a `#[bits]` struct of
+  fewer than 64 bits, which is at most the highest value of its backing
+  type;
 - `a & b`, which is at most the highest value of `a` or of `b`;
 - `widen(x)`, which keeps the proof of `x`;
 - a read of a field of `N` bits, which is less than 2^N;
@@ -155,6 +158,25 @@ its type. A `u16` parameter is at most 65535, so `offset / 4` is at most
 ```wyst
 fn word(table: @var [16384]u32, offset: u16) {
   store(@table[widen(offset) / 4], 0)
+}
+```
+
+An enum of a `u8` is at most 255, also when its highest tag is lower,
+because memory can hold each value of the backing type:
+
+```wyst
+enum Kind: u8 {
+  Empty = 0
+  Full = 9
+}
+
+struct Entry {
+  size: u64
+  kind: Kind
+}
+
+fn mark(table: @var [256]u64, entry: Entry) {
+  store(@table[widen(entry.kind)], 1)
 }
 ```
 

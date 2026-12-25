@@ -4,9 +4,9 @@
 // the compiler changes a list, change it here.
 
 export const KEYWORDS = [
-	"import", "pub", "fn", "struct", "enum", "interface", "const", "var",
-	"if", "else", "for", "break", "continue", "return", "match", "goto",
-	"mut", "xfer", "linear", "asm", "undo",
+	"import", "pub", "fn", "struct", "enum", "const", "var",
+	"if", "else", "for", "break", "continue", "return", "match",
+	"xfer", "linear", "asm", "undo",
 ];
 
 export const BUILTIN_TYPES = [
@@ -15,7 +15,7 @@ export const BUILTIN_TYPES = [
 ];
 
 export const BUILTIN_FUNCTIONS = [
-	"len", "size_of", "align_of", "field_offset", "static_assert", "trap",
+	"len", "size_of", "field_offset", "static_assert", "trap",
 	"load", "store", "truncate", "widen", "bitcast",
 ];
 

@@ -13,5 +13,5 @@ tells how to build and run a program. [Reference](/docs/syntax/) gives the exact
 [Design](/docs/goals/) tells why the language has its form.
 
 Wyst grows mainly when its one user, a new kernel, needs a feature. Some
-grammar has no implementation now. These pages say "not implemented now"
+forms have no implementation now. These pages say "not implemented now"
 for such a feature, and [Status](/docs/status/) lists them.

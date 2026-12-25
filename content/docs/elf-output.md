@@ -16,7 +16,8 @@ not choose addresses.
 - The program headers follow the header. Each section with a memory size
   larger than zero gets one `PT_LOAD`. Its physical address is its virtual
   address, and its alignment is 0x1000. Code is read and execute. Read-only
-  data is read. Data is read and write.
+  data is read. Data is read and write. The entries are in ascending order
+  of the address, also when the `section` lines of the layout are not.
 - The compiler puts nothing in a `bss` section now. Thus a `bss` section
   gets an `SHT_NOBITS` header of size 0 and no `PT_LOAD`. A module
   variable with the value zero goes in `.data`.

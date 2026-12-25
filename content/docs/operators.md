@@ -225,7 +225,7 @@ such a left operand that gives a
 [linear value](/docs/functions/#linear-values) away or consumes it, as
 `_ = v` does, or that has a `?`, a `return`, a `break` or `continue`
 that leaves it, a call of a `never` function other than `trap()`, or an
-`asm -> never` block, is not implemented now. Here `priority` would use
+`asm -> never` block, is an error. Here `priority` would use
 the interrupt after `end` took it:
 
 ```wyst fails
@@ -251,7 +251,7 @@ fn same(interrupt: xfer Interrupt) -> bool {
 ```
 
 ```text
-main.wyst:18:25: error: an operand without a type of its own that gives a value away or exits, as the left operand of `==`, is not implemented now; give its value to a local with a type first
+main.wyst:18:25: error: an operand without a type of its own, as the left operand of `==`, cannot give a value away or exit; give its value to a local with a type first
 ```
 
 Give the value to a local with a type first. Here `priority` lends the
@@ -424,9 +424,9 @@ main.wyst:1:24: error: -127 - 2 does not fit in i8
 ## Assignment
 
 An assignment is a statement. It changes a local `var` or a module
-variable. No other name can change, because a `mut` parameter is not
-implemented now, and an assignment to a field or an element is an error:
-only `store` changes memory.
+variable. No other name can change, also not a parameter, and an
+assignment to a field or an element is an error: only `store` changes
+memory.
 
 | Form | Meaning |
 | --- | --- |

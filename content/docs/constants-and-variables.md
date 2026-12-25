@@ -463,7 +463,7 @@ var saved: @u64 = 0
 ```
 
 ```text
-main.wyst:1:19: error: the value of an address variable is only `bitcast` of a `u64` constant now
+main.wyst:1:19: error: the value of an address variable is only `bitcast` of a `u64` constant
 ```
 
 A module variable can also hold an `Option` of such an address, for a
@@ -490,8 +490,8 @@ pub fn first() -> u64 {
 }
 ```
 
-An initial value of a variable of an `Option` of an address other than
-`.None` is not implemented now:
+The initial value of a variable of an `Option` of an address is `.None`.
+Another value is an error:
 
 ```wyst fails
 struct Queue {
@@ -504,7 +504,7 @@ var waiting: Option<@Queue> = .Some(bitcast(unset))
 ```
 
 ```text
-main.wyst:7:31: error: a first value of a variable of Option<@Queue> other than `.None` is not implemented now
+main.wyst:7:31: error: the first value of a variable of Option<@Queue> is `.None`
 ```
 
 A module variable can also hold another `Option` that memory holds, such
@@ -644,8 +644,7 @@ A condition or an arm of a `match` gives a local `var` a bound until an
 assignment can change it, as
 [Index proofs](/docs/index-proofs/#local-variables) gives.
 
-A parameter cannot change, because a `mut` parameter is not implemented
-now:
+A parameter cannot change:
 
 ```wyst fails
 fn count(limit: u64) {

@@ -314,7 +314,8 @@ fn greeting(night: bool, name: @[]u8) -> @[]u8 {
 }
 ```
 
-A `match` value of a slice is not implemented now:
+A `match` value of a slice is an error: use an `if` value, or `return` the
+slice in each block of a `match` statement:
 
 ```wyst fails
 fn word(n: u64) -> @[]u8 {
@@ -326,7 +327,7 @@ fn word(n: u64) -> @[]u8 {
 ```
 
 ```text
-main.wyst:2:10: error: a `match` value of @[]u8 is not implemented now
+main.wyst:2:10: error: a `match` value cannot be @[]u8, a slice; use an `if` value, or a function that returns the slice
 ```
 
 ## for
@@ -435,10 +436,11 @@ fn sum_table(table: @[4]u32) -> u64 {
 
 The element is a `bool`, an integer, an enum without values, a
 `#[bits]` struct, an address, or a `string`, which one load gives. A
-`for` over a slice or an array of another type, such as a plain struct,
-an enum with values, or an `Option`, is not implemented now.
-`for i in 0 ..< len(s)` and `@s[i]` give the address of each element. An
-array of no elements gives no pass, so its loop needs no proof of an
+`for` over a slice or an array of a plain struct is an error:
+`for i in 0 ..< len(s)` and `@s[i]` give the address of each element, and
+the body loads only the fields that it uses. A `for` over elements of
+another type, such as an enum with values or an `Option`, is not
+implemented now. An array of no elements gives no pass, so its loop needs no proof of an
 index.
 
 ## break and continue
@@ -520,13 +522,5 @@ or `?`.
 
 ## Not implemented now
 
-The grammar also has these forms. The compiler does not implement them
-now:
-
-- `match` on a value that is not an integer, an enum, an `Option`, or a
-  `Result`, and a pattern in `.V(p)` other than a new local or `_`;
-- labels (`name:`) and `goto`;
-- `for x in s` over a slice or an array of a type other than a `bool`,
-  an integer, an enum without values, a `#[bits]` struct, an address, or
-  a `string`;
-- a `match` value of a slice, also in a block of an `if` value.
+`for x in s` over a slice or an array of an enum with values, of an
+`Option`, or of another array is not implemented now.

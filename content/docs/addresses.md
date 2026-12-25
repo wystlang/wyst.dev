@@ -365,7 +365,7 @@ fn count() -> u64 {
 ```
 
 Another value, such as `@own.lines` or the [view](#views)
-`bitcast(@own.lines)`, is not implemented now.
+`bitcast(@own.lines)`, is an error.
 
 An address constant names memory at a fixed address, which the program
 maps. The build fails when that memory is in a region of the layout, as
@@ -541,13 +541,14 @@ A module constant of an `Option` of an address is not implemented now, as
 gives. A value other than `.None` in a constant table or as the first
 value of a module variable, `#[big_endian]`, `#[below(n)]`, and
 `#[most(f)]` before such a field, and an `asm` input or output of it are
-also not implemented now.
+errors.
 
 Memory and a module variable never hold a slice or the
 [address of a register map](/docs/registers/#addresses-of-register-maps).
 The address of another type in memory, such as `@bool` or `@[4]u64`, also
-in an `Option`, and a [struct value](/docs/structs/#struct-values) with an
-address field are not implemented now.
+in an `Option`, is an error. A
+[struct value](/docs/structs/#struct-values) with an address field is not
+implemented now.
 
 ### Lists
 
@@ -703,7 +704,7 @@ because `p` is already the address. `@` of a local, of a module variable,
 or of a module constant that is not an address or a constant table is not
 implemented now.
 
-`@name` of a naked function or of the vector table gives a code address,
+`@name` of a naked function or of a vector table gives a code address,
 a `u64`. See [Code addresses](/docs/boot-and-exceptions/#code-addresses).
 
 ## Address results
@@ -820,8 +821,8 @@ pub fn slot(i: u64) -> @Slot {
 }
 ```
 
-Another target, such as an enum or a struct that is not `pub`, is not
-implemented now:
+Another target, such as an enum or a struct that is not `pub`, is an
+error:
 
 ```wyst fails
 struct Point {
@@ -835,7 +836,7 @@ pub fn same(p: @Point) -> @Point {
 ```
 
 ```text
-main.wyst:6:27: error: an address of `Point` as the result of a `pub` function is not implemented now: the target is an integer, a `pub` struct, or an array of one of these
+main.wyst:6:27: error: an address as the result of a `pub` function has an integer, a `pub` struct, or an array of one of these as its target, not `Point`
 ```
 
 The result type gives the access, so a `store` through the result of a
@@ -1052,10 +1053,10 @@ that the function returns, here 12, so the compiler proves
 a slice there is an error.
 
 The address and the length of a slice each use its start `x`, so `x` is a
-constant or a local. These forms are not implemented now:
+constant or a local. These forms are errors:
 
 - a start that is not a constant or a local, such as `@a[x + 1 ..]`;
-- a `match` value of a slice;
+- a `match` value of a slice: use an `if` value;
 - a slice parameter of a naked function;
 - a slice of arrays, such as `@[][4]u8`.
 
@@ -1208,16 +1209,17 @@ that `u64`, only at a [point of trust](#points-of-trust): an assertion that
 the compiler does not check, as [`bitcast`](#bitcast) gives. Thus the
 compiler checks none of the rules of a view there.
 
-These forms are not implemented now:
+These forms are errors:
 
 - a view as the value of an address constant or as the first value of a
   module variable, such as `bitcast(@own.lines)`: that value is `bitcast`
   of a `u64` constant, as [Address constants](#address-constants) gives;
-- a view `@[]F` of an address that is not the address of an array, such
-  as `@[]u8` of a `@Note`;
 - a view `@[]F` of `@[]E` whose length needs more than one shift or one
   division, such as `@[]u16` of a slice of 3-byte structs;
 - a view of a slice, or as a slice, of a struct with no fields.
+
+A view `@[]F` of an address that is not the address of an array, such as
+`@[]u8` of a `@Note`, is not implemented now.
 
 ## Read-only addresses
 
@@ -1513,8 +1515,9 @@ fn give(descriptor: @var Descriptor, buffer: u64) {
 
 `load` of a whole struct gives a [struct value](/docs/structs/#struct-values)
 when each field is a `bool`, an integer, an enum without values, a
-`#[bits]` struct, or a plain struct with such fields. `load` of another
-struct is not implemented now.
+`#[bits]` struct, or a plain struct with such fields. `load` of a struct
+with no fields is an error, and `load` of another struct is not
+implemented now.
 
 At the address of an array `[N]T`, `store` takes `load` of the address of
 another array of N elements of type `T`, and copies it, or an array

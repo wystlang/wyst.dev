@@ -9,7 +9,7 @@ source and writes one AArch64 ELF executable. The QEMU `virt` board is the
 target now.
 
 The goal of Wyst is low-level code that a reader can read and reason about.
-The language has 21 keywords, and its features are mainly the ones that
+The language has 18 keywords, and its features are mainly the ones that
 kernel code needs.
 
 ## A first look
@@ -41,7 +41,7 @@ a `DATA` value that is not a `u8`.
 ## What is different
 
 - **Hardware is declarations.** Register maps, devices at fixed addresses,
-  system registers, and the exception vector table are declarations that
+  system registers, and exception vector tables are declarations that
   the compiler checks. See [Registers and devices](/docs/registers/).
 - **Indexes are proved.** The compiler proves that each array index is in
   range before the program runs. There is no bounds check at run time and
@@ -67,9 +67,8 @@ Wyst is experimental and has no version number. The compiler is a Rust
 program. Its source is in a private repository now.
 
 The language grows with one user: a new ARM64 kernel. A feature enters the
-compiler mainly when the next kernel module needs it. Thus the grammar has
-some forms that the compiler does not implement now, such as `goto` and
-`interface`. [Status](/docs/status/) lists what exists now.
+compiler mainly when the next kernel module needs it. Thus the compiler
+does not implement some forms now, such as type parameters. [Status](/docs/status/) lists what exists now.
 
 ## Next steps
 

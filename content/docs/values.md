@@ -15,7 +15,7 @@ of the pointer from a press, or the move of a mouse in a HID report. It
 is the type of a parameter, a local, a constant, a variable, a result,
 and a field of a plain struct, as an unsigned integer is. An index, the
 amount of a shift, and an address are not signed, and a range loop and a
-`match` on a signed integer are not implemented now.
+`match` take no signed integer.
 
 An integer literal is decimal, hexadecimal with `0x`, or binary with `0b`.
 `_` can separate the digits:

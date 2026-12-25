@@ -1,6 +1,6 @@
 ---
 title: Boot and exceptions
-summary: Naked functions, the stack, code addresses, EL2 functions, the exception vector table, sections, and semihosting.
+summary: Naked functions, the stack, code addresses, EL2 functions, the exception vector tables, sections, and semihosting.
 ---
 
 ## Naked functions
@@ -72,18 +72,22 @@ main.wyst:7:3: error: only a naked function can call a naked function
 ## Parameters
 
 A naked function can take parameters in `x0` to `x7`, as a call gives
-them, one in each register. An `Option`, a `Result`, an enum with
-values, a [slice](/docs/addresses/#slices), a
-[struct with no fields](/docs/structs/#structs-with-no-fields), or a
-[linear](/docs/functions/#linear-values) parameter of a naked function is
-not implemented now. A parameter of fewer than 64 bits is also not
-implemented now, as the end of this section gives. The parameters stay in
+them, one in each register. Thus a parameter that is a struct, an
+`Option`, a [slice](/docs/addresses/#slices), or a
+[struct with no fields](/docs/structs/#structs-with-no-fields) is an
+error, and so is a [linear](/docs/functions/#linear-values) one, because
+the compiler does not check that the lines consume it. A `Result`, an
+enum with values, and a parameter of fewer than 64 bits, as the end of
+this section gives, are not implemented now. The parameters stay in
 these registers, so the function gives them to the call or the `eret`
 that ends it:
 
 - Each call in the function takes the parameters, in order, as its
   arguments, and returns `never`. A call that returns can change `x0` to
   `x17`.
+- A parameter `_` has no name to give to the call. Thus the named
+  parameters come first, in their order, and each argument after them,
+  one for each `_`, names no parameter and has no `if` or `match` value.
 - A parameter can be only such an argument.
 - No `asm` line or input writes the register of a parameter, and no line
   takes an exception, such as `hvc` or `svc`, because the handler can
@@ -102,6 +106,24 @@ pub fn _start(boot_args: u64) -> never {
 fn main(boot_args: u64) -> never {
   for {}
 }
+```
+
+The register of `a` can change before the code of an argument after it, so
+such an argument cannot read `a`:
+
+```wyst fails
+#[naked]
+pub fn _start(_: u64, a: u64, b: u64) -> never {
+  run(a, b, a + b)
+}
+
+fn run(x: u64, y: u64, z: u64) -> never {
+  for {}
+}
+```
+
+```text
+main.wyst:3:13: error: parameter `a` of a naked function can be only an argument of the call that ends the function, in the order of the parameters
 ```
 
 A naked function has no frame, so a value cannot wait in it while a call
@@ -379,12 +401,12 @@ main.wyst:9:3: error: `main.run` starts on a new stack, but the stack has no bou
 
 The check counts only the frames that the compiler makes. It does not
 count what the `asm` lines of a naked function, or of a block with output
-`never`, write below `sp`, or a function of the vector table that is not
+`never`, write below `sp`, or a function of a vector table that is not
 naked, which runs on the stack that the exception found. Each write of
 `sp` that gives a naked function its stack gives a new stack to the
 check, also a write such as `sub sp, sp, #256`. So the check does not
 count the frames that are on the stack before such a write, as in a
-naked function of the vector table for an exception at the current EL.
+naked function of a vector table for an exception at the current EL.
 Thus, when these add nothing to a stack, the stacks of two CPUs can be
 next to each other, with no guard page between them.
 
@@ -450,8 +472,8 @@ The boot code and the per-core setup run at EL2, and then go to EL1 with
   EL0, as [Sections](#sections) gives.
 - An `#[el2]` function can call only `#[el2]` functions, and only an
   `#[el2]` function can call one, because a callee runs at the EL of its
-  caller. A function of the vector table runs at EL1, so it cannot have
-  `#[el2]`.
+  caller. A function of a vector table runs at the level of the table, as
+  [The exception vector tables](#the-exception-vector-tables) gives.
 - An `#[el2]` function accesses the EL1 registers through the `_EL12` and
   `_EL02` names while `HCR_EL2.E2H` is 1, as
   [EL1 registers at EL2](/docs/system-registers/#el1-registers-at-el2)
@@ -544,10 +566,11 @@ fn main(boot_args: u64) -> never {
 }
 ```
 
-## The exception vector table
+## The exception vector tables
 
-`#[vector_table] const name = { entry = function }` declares the EL1
-exception vector table. A program has at most one.
+`#[vector_table] const name = { entry = function }` declares the exception
+vector table of EL1. With `#[el2]`, in either order, it declares the table
+of EL2. A program has at most one table of each level.
 
 ```wyst
 import runtime.semihost
@@ -593,15 +616,17 @@ fn stop() -> never {
   `lower_aarch32`, each with `_sync`, `_irq`, `_fiq`, and `_serror`. Each
   entry is necessary. There is no default.
 - Each entry names a function of its module. The function has no
-  parameters and returns `never`. It can be naked, but not inline. The
-  table is the table of EL1, so the function cannot have `#[el2]`, and it
-  is not in the section `.el0`, whose code runs only at EL0.
+  parameters and returns `never`. It can be naked, but not inline. It runs
+  at the level of the table, so a function of the table of EL2 has
+  `#[el2]`, and a function of the table of EL1 cannot have it. It is not in
+  the section `.el0`, whose code runs only at EL0.
 - The table is 0x800 bytes: 16 slots of 0x80 bytes. Each slot is one `b`
   to the function of its entry.
-- The table goes in the section `.vectors` of the layout, which must have
-  an alignment of at least 0x800.
+- The table of EL1 goes in the section `.vectors` of the layout, and the
+  table of EL2 in `.vectors_el2`. Each must have an alignment of at least
+  0x800, and holds only its table.
 - In its module, `@name` gives the address of the table, a `u64`, so that
-  the code can write it to `VBAR_EL1`.
+  the code can write it to `VBAR_EL1` or `VBAR_EL2`.
 
 `trap()` is the instruction `brk #0`. At EL1 on `SP_EL1`, it takes the
 entry `current_spx_sync`.
@@ -611,12 +636,102 @@ to the interrupted code is naked: an `asm` block saves the registers
 first, and an `asm -> never` block restores them and ends with `eret`.
 See [Blocks that do not return](/docs/assembly/#blocks-that-do-not-return).
 
+An exception to EL2, such as that of `hvc`, uses the table of EL2, also when
+the code that it stops runs at EL1. Here each entry goes with `eret` to a
+function of EL1:
+
+```wyst
+#[el2]
+#[vector_table]
+const vectors_el2 = {
+  current_sp0_sync = from_el2
+  current_sp0_irq = from_el2
+  current_sp0_fiq = from_el2
+  current_sp0_serror = from_el2
+  current_spx_sync = from_el2
+  current_spx_irq = from_el2
+  current_spx_fiq = from_el2
+  current_spx_serror = from_el2
+  lower_aarch64_sync = from_el2
+  lower_aarch64_irq = from_el2
+  lower_aarch64_fiq = from_el2
+  lower_aarch64_serror = from_el2
+  lower_aarch32_sync = from_el2
+  lower_aarch32_irq = from_el2
+  lower_aarch32_fiq = from_el2
+  lower_aarch32_serror = from_el2
+}
+
+enum Mode: u4 {
+  EL1h = 0b0101
+}
+
+#[sysreg]
+const SPSR_EL2: writeonly u64 {
+  M: Mode at 0..=3
+  F: bool at 6
+  I: bool at 7
+  A: bool at 8
+  D: bool at 9
+}
+
+#[sysreg]
+const ELR_EL2: writeonly u64 {
+  ADDRESS: u64 at 0..=63
+}
+
+#[sysreg]
+const VBAR_EL2: writeonly u64 {
+  ADDRESS: u64 at 0..=63
+}
+
+#[el2]
+pub fn install_el2() {
+  VBAR_EL2.write(ADDRESS = @vectors_el2)
+}
+
+#[naked]
+#[el2]
+fn from_el2() -> never {
+  SPSR_EL2.write(M = .EL1h, F = true, I = true, A = true, D = true)
+  ELR_EL2.write(ADDRESS = @stopped)
+
+  asm -> never {
+    eret
+  }
+}
+
+#[naked]
+fn stopped() -> never {
+  trap()
+}
+```
+
+An entry of the table of EL2 that names a function with no `#[el2]` is an
+error:
+
+```wyst fails
+#[el2]
+#[vector_table]
+const vectors_el2 = {
+  current_sp0_sync = stop
+}
+
+fn stop() -> never {
+  trap()
+}
+```
+
+```text
+main.wyst:4:22: error: function `stop` has no `#[el2]`, so it cannot be an entry of the vector table of EL2
+```
+
 ## Sections
 
 `#[section(.name)]` puts the code of a function in the section `.name` of
 the layout, in place of `.text`. `.name` must be a code section other than
-`.vectors`. An inline function has no code of its own, so it cannot have
-`#[section]`, but it has the section of its module.
+`.vectors` and `.vectors_el2`. An inline function has no code of its own, so
+it cannot have `#[section]`, but it has the section of its module.
 
 ```wyst
 #[section(.el0)]
@@ -640,7 +755,7 @@ sections](/docs/layout-files/#calls-between-sections) gives.
 
 The section of a function gives EL0, not its module. The code of
 `.el0` runs only at EL0, so a function of `.el0` is not the entry of the
-layout or an entry of the vector table, and it cannot have `#[el2]`. The
+layout or an entry of a vector table, and it cannot have `#[el2]`. The
 error of `#[el2]` is at the attribute:
 
 ```wyst fails

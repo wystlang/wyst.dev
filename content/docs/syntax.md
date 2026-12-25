@@ -3,9 +3,9 @@ title: Syntax
 summary: The grammar of Wyst on one page.
 ---
 
-This page gives the full grammar of Wyst. The grammar has some forms that
-the compiler does not implement now, such as `goto` and `interface`.
-[Status](/docs/status/) lists them. The pages of the
+This page gives the full grammar of Wyst. Type parameters are not
+implemented now. When a page of the tour gives a form of the grammar as an
+error, such as a `linear` enum, the message names the rule. The pages of the
 [Language tour](/docs/modules/) give the meaning of each form.
 
 The grammar is a parsing expression grammar: `/` is an ordered choice,
@@ -13,7 +13,7 @@ The grammar is a parsing expression grammar: `/` is an ordered choice,
 
 ## Words
 
-Only the [21 keywords](/docs/words/#keywords) are reserved.
+Only the [18 keywords](/docs/words/#keywords) are reserved.
 A declaration, import, parameter or local cannot take a
 [builtin name](/docs/words/#builtin-names). Fields and arguments can. `_`
 alone discards and is never a name: a parameter or a loop variable `_`
@@ -87,23 +87,22 @@ fn pause() {
 File       <- Import* Item*
 Import     <- 'import' Name? Path
 Path       <- Name ('.' Name)*
-Item       <- Attrs* 'pub'? (Fn / Struct / Enum / Interface / Const / Var)
+Item       <- Attrs* 'pub'? (Fn / Struct / Enum / Const / Var)
             / 'static_assert' '(' Expr ')'
 Attrs      <- '#[' List(Name ('(' List(Expr) ')')?) ']'
 
-Fn         <- 'fn' (Name '.')? Name TypeParams? Params ('->' Type)? Block
+Fn         <- 'fn' Name TypeParams? Params ('->' Type)? Block
 TypeParams <- '<' List(Name (':' Path)?) '>'
 Params     <- '(' List(Param)? ')'
-Param      <- Name ':' ('mut' / 'xfer')? Type ('in' Register)?
+Param      <- Name ':' 'xfer'? Type
 
 Struct     <- 'linear'? 'struct' Name TypeParams? (':' Type)? '{' Field* '}'
 Field      <- Attrs* Name ':' ('[' Expr ']')? Name Type 'at' Expr ('{' Bits* '}')?   // register map
             / Bits                                                                // #[bits]
             / Attrs* Name ':' Type
 Bits       <- Attrs* Name ':' Type 'at' Expr ('..=' Expr)? ('=' Expr)?
-Enum       <- 'linear'? 'enum' Name TypeParams? (':' Type)? '{' Variant* '}'
-Variant    <- VName ('(' List(Type) ')')? ('=' Expr)?
-Interface  <- 'interface' Name '{' ('fn' Name Params ('->' Type)?)* '}'
+Enum       <- 'linear'? 'enum' Name TypeParams? ':' Type '{' Variant* '}'
+Variant    <- VName ('(' Type ')')? '=' Integer
 Const      <- 'const' Name (':' Type)? ('=' Expr)?
             / 'const' Name ':' Name Type '{' Bits* '}'          // #[sysreg]
 Var        <- 'var' Name (':' Type)? '=' Expr
@@ -144,16 +143,14 @@ is read-only, as
 
 ```text
 Block   <- '{' Stmt* '}'
-Stmt    <- (Name ':')? (Bind / If / For / Match / Jump / Assign
-                        / Expr ('else' Block)?)
-Bind    <- 'const' Name (':' Type ('in' Register)?)? '=' Expr 'undo' Block
-         / ('const' / 'var') Name (':' Type ('in' Register)?)? '=' Expr
-           ('else' Block)?
+Stmt    <- Bind / If / For / Match / Jump / Assign / Expr ('else' Block)?
+Bind    <- 'const' Name (':' Type)? '=' Expr 'undo' Block
+         / ('const' / 'var') Name (':' Type)? '=' Expr ('else' Block)?
 If      <- 'if' Expr Block ('else' (If / Block))?
 For     <- 'for' (Name 'in' Expr (('..<' / '..=') Expr)? / Expr)? Block
 Match   <- 'match' Expr '{' (List(Pattern) Block)* '}'
-Pattern <- '.' VName ('(' List(Pattern) ')')? / Integer / Name
-Jump    <- 'break' / 'continue' / 'return' Expr? / 'goto' Name
+Pattern <- '.' VName ('(' Name ')')? / Integer / Name
+Jump    <- 'break' / 'continue' / 'return' Expr?
 Assign  <- Expr ('=' / '+=' / '-=' / '*=' / '/=' / '%=' / '&=' / '|='
                  / '^=' / '<<=' / '>>=') Expr
 ```
@@ -164,7 +161,7 @@ Assign  <- Expr ('=' / '+=' / '-=' / '*=' / '/=' / '%=' / '&=' / '|='
 Expr    <- Unary (BinOp Unary)*
 Unary   <- ('-' / '!' / '~' / '@' / 'xfer')* Postfix
 Postfix <- Primary ('.' Name / Call / '[' Expr ']' / Slice / '?')*
-Call    <- '(' List((Name '=')? 'mut'? Expr)? ')'
+Call    <- '(' List((Name '=')? Expr)? ')'
 Slice   <- '[' Expr? '..<' Expr ']' / '[' Expr '..' ']'
 Primary <- Integer / String / Name / '.' VName / '(' Expr ')'
          / '{' (Name '=' Expr)* '}' / '[' List(Expr)? ']'
@@ -172,8 +169,8 @@ Primary <- Integer / String / Name / '.' VName / '(' Expr ')'
 
 Asm     <- 'asm' ('(' List(AsmArg) ')')? ('->' AsmOut)? '{' AsmItem* '}'
 AsmItem <- 'for' Name 'in' Expr '..<' Expr '{' AsmItem* '}' / line
-AsmArg  <- 'scratch'? Name (':' Type)? ('in' Register)? ('=' Expr)?
-AsmOut  <- AsmArg / '(' List(AsmArg) ')'
+AsmArg  <- 'scratch' Name / Name ('in' Register)? ('=' Expr)?
+AsmOut  <- Name (':' Type)?
 ```
 
 [Operators](/docs/operators/#precedence) gives the precedence of `BinOp`.
