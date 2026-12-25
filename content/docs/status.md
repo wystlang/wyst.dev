@@ -67,6 +67,7 @@ kernel needs it:
 | A `match` value of a slice, also in a block of an `if` value | `return` the value in each block of a `match` statement. |
 | `for x in` a slice or an array of a type other than a `bool`, an integer, an enum without values, a `#[bits]` struct, an address, or a `string`, such as a plain struct, an enum with values, or an `Option` | Use `for i in 0 ..< len(s)` and `@s[i]`. |
 | A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value, such as a `string` that is not in an `Option`, or a `Result` | Use a `const`, put the `string` in an `Option`, or unwrap the `Result` with `else`, `?`, or `match`. |
+| A bound of a remainder against a local, such as `x % len(s)` against `len(s)` for `@s[x % len(s)]` | Put the remainder in a `const` local, and test it: `if at >= len(s) { return }`. |
 | A proof of an array index `x` from a test `x < n` when `n` is a module variable, when a value of `n` needs another such test, or when a local `var` or a module variable gets the value of `x`, and from `x <= n`, as [Tests against a parameter](/docs/index-proofs/#tests-against-a-parameter) gives | Compare `x` or `n` with a constant: `if x >= 8 { return }`. |
 | `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
 | `undo` in a block of an `if` or `match` value | Declare the name in a block of an `if` or `match` statement, and `return` there. |

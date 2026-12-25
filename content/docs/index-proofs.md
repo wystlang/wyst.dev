@@ -995,13 +995,13 @@ fn kind(bytes: @[]u8) -> u32 {
 main.wyst:11:35: error: the checker cannot prove that the index 7 is less than the length of `bytes`, so that the view of @Header is in the slice
 ```
 
-`x >> k`, `x / n`, and `x % n` are at most `x`, so they have each bound of
-`x`. The lowest value of `x >> k` and `x / n` is the lowest value of `x`
-shifted right by `k`, or divided by `n` when `n` is a constant. Thus the length of a view `@[]u64`
-of a `@[]u8`, which is the length of the bytes shifted right by 3, is at
-most the length of the bytes. The length of the view gets a lowest value
-from a test of the length of the bytes that comes before the view, not
-after it:
+`x >> k`, `x / n`, and `x % n` are at most `x`, so they have each bound
+of `x`. The lowest value of `x >> k` and `x / n` is the lowest value of
+`x` shifted right by `k`, or divided by `n` when `n` is a constant. Thus
+the length of a view `@[]u64` of a `@[]u8`, which is the length of the
+bytes shifted right by 3, is at most the length of the bytes. The length
+of the view gets a lowest value from a test of the length of the bytes
+that comes before the view, not after it:
 
 ```wyst
 fn second(bytes: @var []u8) -> u64 {
@@ -1126,6 +1126,22 @@ fn second(text: string, i: u64) -> u8 {
 
 ```text
 main.wyst:7:21: error: the checker cannot prove that the index is less than the length of `tail`
+```
+
+The checker gives `x % n` no bound against a local `n` now, so
+`x % len(s)` is not an index of `s`, also after
+`if len(s) == 0 { return }`. Put the remainder in a `const` local, and test
+it:
+
+```wyst
+fn pick(text: string, seed: u64) -> u8 {
+  const at = seed % len(text)
+  if at >= len(text) {
+    return 0
+  }
+
+  return load(@text[at])
+}
 ```
 
 Where the checker proves that `b` is at most `a`, as
