@@ -721,6 +721,10 @@ A function that calls itself, also through other functions, and
 
 ## Local variables
 
+A [local array](/docs/constants-and-variables/#local-arrays) `a` of type
+`[N]T` has N elements, so an index of `@a[i]` needs the proof that `i` is
+less than N, as for each other array.
+
 A local `var` keeps the highest value of its type, so a `u8` `var` is an
 index of an array of 256 elements. A condition or an arm of a `match`
 gives a `var` a bound, as it gives a `const` local, but an assignment can

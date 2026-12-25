@@ -6,7 +6,7 @@
 export const KEYWORDS = [
 	"import", "pub", "fn", "struct", "enum", "const", "var",
 	"if", "else", "for", "break", "continue", "return", "match",
-	"xfer", "linear", "asm", "undo",
+	"xfer", "lend", "linear", "asm", "undo",
 ];
 
 export const BUILTIN_TYPES = [

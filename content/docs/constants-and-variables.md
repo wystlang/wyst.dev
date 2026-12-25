@@ -726,3 +726,67 @@ fn skip(x: u8) {
 ```text
 main.wyst:6:9: error: a local cannot be `_`; `_ = value` drops a value
 ```
+
+### Local arrays
+
+`var name: [N]T` with no value declares an array in the stack frame of the
+function, to the end of its block. Each element is 0 when the statement
+runs, also in each pass of a loop:
+
+```wyst
+const size: u64 = 8
+
+fn sum(bytes: lend @[]u8) -> u64 {
+  var total: u64 = 0
+
+  for byte in bytes {
+    total += widen(byte)
+  }
+
+  return total
+}
+
+fn run() -> u64 {
+  var bytes: [size]u8
+  store(@bytes[2], 7)
+
+  return sum(@bytes[1 ..])
+}
+```
+
+The name is not a value: `@bytes` is the address of the array,
+`load(@bytes[i])` reads an element, and `store` writes the array or an
+element. The address is a [lent address](/docs/addresses/#lent-addresses),
+so no address of the array lives after its block, and only a `lend`
+parameter takes it:
+
+```wyst fails
+fn scratch() -> @var [8]u8 {
+  var bytes: [8]u8
+  return @bytes
+}
+```
+
+```text
+main.wyst:3:10: error: this address is lent: it comes from a local array or from a `lend` parameter, so the function cannot keep it here
+```
+
+An array whose element holds a `string`, or has a fixed field that is not
+0, is an error, because 0 is not its value. A first value is not
+implemented now:
+
+```wyst fails
+fn run() -> u8 {
+  var bytes: [2]u8 = [1, 2]
+  return load(@bytes[0])
+}
+```
+
+```text
+main.wyst:2:22: error: the first value of a local array is not implemented now: the array starts as 0, and `store` writes it
+```
+
+The arrays and the stack slots of a function take at most 4080 bytes, as
+[Frames](/docs/code-generation/#frames) gives, and the
+[stack check](/docs/layout-files/#stacks) counts them. A naked function has
+no frame, so a local array in it is an error.

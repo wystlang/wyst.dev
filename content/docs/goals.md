@@ -4,7 +4,7 @@ summary: What Wyst is for, the rules that keep it small, and what it leaves out.
 ---
 
 The goal of Wyst is low-level code that a reader can read and reason about.
-The language has 18 keywords and about 25 builtin names, and it aims
+The language has 19 keywords and about 25 builtin names, and it aims
 to have no feature that kernel code does not use. The programmer writes
 only what the compiler cannot infer.
 
@@ -54,8 +54,10 @@ compiler infers the rest from the body:
 
 - The type of an address gives its access, `@T` or `@var T`, so the
   compiler infers no store through a parameter and no address that a
-  function keeps. No address points to a local, so there is no
-  `noescape` marker.
+  function keeps. `lend` before the type of a parameter says that the
+  function does not keep the address, as
+  [Lent addresses](/docs/addresses/#lent-addresses) gives, and the
+  compiler checks each function alone.
 - There are no effect clauses. Inference of the effects of each call is not
   implemented now.
 - Each value result, address result, `Option` result, and `Result`

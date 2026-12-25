@@ -3,7 +3,7 @@ title: Keywords and builtins
 summary: Each reserved word, builtin name, attribute, and positional word, and what exists now.
 ---
 
-The 18 keywords are reserved. No other word is reserved, but a
+The 19 keywords are reserved. No other word is reserved, but a
 declaration, an import, a parameter, and a local cannot take a builtin
 name. A field and an argument can.
 
@@ -17,7 +17,7 @@ name. A field and an argument can.
 | `struct` | Declares a struct. | plain, `#[register_map]`, and `#[bits]` structs |
 | `enum` | Declares an enum. | with a backing type and a tag for each variant: the type of a bit field, a module constant, a module variable, a parameter, a local, a result, a field of a plain struct, and the value of `Some`; an enum with values, such as `Row(u64) = 5`, of each of these but a bit field |
 | `const` | Declares a constant or a local. | yes |
-| `var` | Declares a variable. | module variables, and locals of `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, and a struct value |
+| `var` | Declares a variable. | module variables, and locals of `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, a struct value, and an array |
 | `if` | Runs a block when a condition is true. | yes |
 | `else` | The other block of `if`, or the block of an unwrap. | yes |
 | `for` | The one loop. | `for {}`, `for c {}`, `for i in a ..< b {}`, `for i in a ..= b {}`, `for x in "text" {}`, and `for x in s {}` of a slice or of the address of an array |
@@ -26,6 +26,7 @@ name. A field and an argument can.
 | `return` | Leaves a function. | yes |
 | `match` | Selects a block by the value or the variant of a value. | on an unsigned integer, an enum, an enum with values, an `Option`, and a `Result`, as a statement and as a value; a pattern in `.V(p)`, `.Some(p)`, `.Ok(p)`, and `.Err(p)` is a new local or `_` |
 | `xfer` | A parameter mode that takes ownership, also marked at the call site. | yes, on a parameter of a linear type |
+| `lend` | A parameter mode of an address or a slice that the function does not keep. | yes, on a parameter of an address or a slice, not in an `Option` |
 | `linear` | A type whose values the declaring module must consume. | on a `#[bits]` struct, and on a plain struct with no fields |
 | `asm` | An assembly block. | yes |
 | `undo` | The block of a `const` that runs before each later return of `.None`. | yes, in a function with an `Option` result |
