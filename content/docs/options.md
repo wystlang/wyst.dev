@@ -811,7 +811,9 @@ shows: a field of a [plain struct](/docs/structs/), an element of an
 array, and the target of an address. Its layout is that of an
 [enum with values](/docs/enums-and-bit-structs/#enums-with-values) of
 `u8`: the tag, a `u8`, in a word of the alignment of `T`, and then the
-value of `.Some`. Thus an `Option<u64>` has 16 bytes, and an
+value of `.Some`. An `Option` of a linear `#[bits]` struct has another
+layout and its own rules, as
+[Linear values in memory](/docs/functions/#linear-values-in-memory) gives. Thus an `Option<u64>` has 16 bytes, and an
 `Option<u8>` has 2. The tag 0 is `.None`, and each other tag is `.Some`,
 so each byte in memory gives a value, and memory of zeros is `.None`.
 

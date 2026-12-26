@@ -23,7 +23,9 @@ A field type is `u8` to `u64`, `i8` to `i64`, an
 [`Option`](/docs/options/#option-fields) of one of these that has no
 values or of a [struct value](#struct-values), a `bool`, a plain struct,
 a [`#[bits]` struct](/docs/enums-and-bit-structs/#values), which holds
-its backing integer, an [address](/docs/addresses/#addresses-in-memory) of
+its backing integer, or, when it is linear, is in an `Option`, as
+[Linear values in memory](/docs/functions/#linear-values-in-memory) gives,
+an [address](/docs/addresses/#addresses-in-memory) of
 `u8` to `u64`, of `i8` to `i64`, or of a plain struct, also in an
 `Option`, or an array `[N]T` of one of these:
 
