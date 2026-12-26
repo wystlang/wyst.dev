@@ -1,6 +1,6 @@
 ---
 title: Functions
-summary: Parameters, parameters with a limit, call cycles, results, never, results that must be used, linear values and lending, and inline functions.
+summary: Parameters, parameters with a limit, call cycles, results, never, results that must be used, linear values, lending, linear values in memory, and inline functions.
 ---
 
 ## Declaring a function
@@ -680,9 +680,33 @@ the value of `.Some`, so they are errors with a linear value. A local
 `var` and a module constant of a linear type are errors: an assignment
 would lose the value of the `var`, and each use of the constant would give
 a new value. A `linear` plain struct with fields and a `linear` enum are
-also errors. An `Option` local or parameter of a linear type, a `match` on
-such an `Option`, a module variable, and memory of a linear type are not
-implemented now.
+also errors. A module variable of a linear type is not implemented now.
+
+An [`Option`](/docs/options/) of a linear type is a linear value too, as a
+local `const` or an `xfer` parameter: each path gives it away with `xfer`, or
+unwraps it with `match`, `else`, or `?`, which then gives the value of `.Some`
+its own duty. A parameter of such an `Option` without `xfer` is not implemented
+now:
+
+```wyst
+#[bits]
+linear struct Frame: u64 {
+  ADDRESS: u64 at 0..=63
+}
+
+fn free(frame: xfer Frame) {
+  _ = frame
+}
+
+fn free_both(first: xfer Frame, second: xfer Option<Frame>) {
+  free(xfer first)
+
+  match second {
+    .Some(frame) { free(xfer frame) }
+    .None {}
+  }
+}
+```
 
 ### Lending a linear value
 
@@ -823,6 +847,179 @@ fn wait(held: Held, ready: bool) -> u64 {
   return 1
 }
 ```
+
+### Linear values in memory
+
+Memory can hold an `Option` of a linear `#[bits]` struct: a field of a plain
+struct, an element of an array in it, and the target of an address or of a
+slice. The memory then owns the value. The `Option` is one word of the size of
+the struct, and 0 is `.None`, so memory of zeros owns nothing. A value of the
+struct whose bits are all 0 reads back as `.None`, and the compiler does not
+check for one.
+
+Three forms use such a place, and no other form reads or writes it:
+
+- `xfer load(p)` takes the value out of the memory and writes `.None` there,
+  so no code can take it two times. `p` is an `@var` address.
+- `match load(p)` lends the value to the arm `.Some(v)`, which can only read
+  the fields of `v`. It also takes a read-only address.
+- `store(p, value)` puts a value in the memory. A store over a value would
+  lose it, so the `store` needs a proof that the place holds `.None`. The arm
+  `.None` of a `match load(p)` gives the proof, and so does `xfer load(p)`.
+
+```wyst
+#[bits]
+pub linear struct Frame: u64 {
+  ADDRESS: u64 at 0..=63
+}
+
+pub struct Thread {
+  id: u64
+  stack: Option<Frame>
+}
+
+fn free(frame: xfer Frame) {
+  _ = frame
+}
+
+pub fn give(thread: @var Thread, frame: xfer Frame) {
+  match load(@thread.stack) {
+    .None { store(@thread.stack, .Some(xfer frame)) }
+    .Some(_) { trap() }
+  }
+}
+
+pub fn stack_of(thread: @Thread) -> u64 {
+  return match load(@thread.stack) {
+    .Some(frame) { frame.ADDRESS }
+    .None { 0 }
+  }
+}
+
+pub fn end(thread: @var Thread) {
+  const frame = xfer load(@thread.stack) else { return }
+  free(xfer frame)
+}
+```
+
+A `store` with no proof is an error:
+
+```wyst fails
+#[bits]
+pub linear struct Frame: u64 {
+  ADDRESS: u64 at 0..=63
+}
+
+pub struct Thread {
+  id: u64
+  stack: Option<Frame>
+}
+
+fn give(thread: @var Thread, frame: xfer Frame) {
+  store(@thread.stack, .Some(xfer frame))
+}
+```
+
+```text
+main.wyst:12:3: error: this `store` can lose a linear value, because the checker cannot prove that the place holds `.None`; the arm `.None` of `match load(p)` and `xfer load(p)` prove it for the same place `p`
+```
+
+The `store` and the proof name one place: the same names, fields, and
+indexes, and no index with a call or a `load`. The proof ends where the memory
+can change: at a call of a function, a `store`, an `xfer load`, an `asm` block,
+the start of an `undo` block, and an assignment to a `var` that the place uses.
+Thus a call that gives the value comes before the `match`, and its result goes
+to a local:
+
+```wyst fails
+#[bits]
+pub linear struct Frame: u64 {
+  ADDRESS: u64 at 0..=63
+}
+
+pub struct Thread {
+  id: u64
+  stack: Option<Frame>
+}
+
+fn make(address: u64) -> Option<Frame> {
+  return .Some({ ADDRESS = address })
+}
+
+fn fill(thread: @var Thread, address: u64) {
+  match load(@thread.stack) {
+    .None { store(@thread.stack, make(address)) }
+    .Some(_) { trap() }
+  }
+}
+```
+
+```text
+main.wyst:17:13: error: this `store` can lose a linear value, because the checker cannot prove that the place holds `.None`: a path ended the proof at main.wyst:17:34, where the memory can change; the arm `.None` of `match load(p)` and `xfer load(p)` prove it for the same place `p`
+```
+
+```wyst
+#[bits]
+pub linear struct Frame: u64 {
+  ADDRESS: u64 at 0..=63
+}
+
+pub struct Thread {
+  id: u64
+  stack: Option<Frame>
+}
+
+fn make(address: u64) -> Option<Frame> {
+  return .Some({ ADDRESS = address })
+}
+
+fn fill(thread: @var Thread, address: u64) {
+  const frame = make(address)
+
+  match load(@thread.stack) {
+    .None { store(@thread.stack, xfer frame) }
+    .Some(_) { trap() }
+  }
+}
+```
+
+Where two paths join, the proof holds only when it holds on each path. Thus a
+proof in the right operand of `&&` or `||` holds only in that operand, and a
+proof in the condition of an `else if` does not hold after the `if`.
+
+A copy of the value would make a second one, so a `load` in another position,
+a `load` or a `store` of the whole record, and a view of its bytes are
+errors:
+
+```wyst fails
+#[bits]
+pub linear struct Frame: u64 {
+  ADDRESS: u64 at 0..=63
+}
+
+pub struct Thread {
+  id: u64
+  stack: Option<Frame>
+}
+
+fn stack_of(thread: @var Thread) -> u64 {
+  const frame = load(@thread.stack) else { return 0 }
+  return frame.ADDRESS
+}
+```
+
+```text
+main.wyst:12:17: error: `load` does not take the linear value of Option<Frame> from its memory: `xfer load(p)` takes it, and `match load(p)` reads its fields
+```
+
+The proof is for one CPU. When another CPU can change the record, hold the
+lock of the record from the `match` to the `store`. The compiler also does not
+check that a record gives its values back before its own memory goes away, so
+the code that ends a record takes each of them first.
+
+A linear type in memory without the `Option`, an `Option` in memory of a
+linear struct with no fields, and a module variable, a local array, and a
+constant table with such an `Option` are not implemented now.
 
 ## Inline functions
 

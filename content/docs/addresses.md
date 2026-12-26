@@ -428,6 +428,10 @@ fn value(link: @Link) -> u64 {
 }
 ```
 
+A variant of an enum can also hold such an address, as
+[Addresses in variants](/docs/enums-and-bit-structs/#addresses-in-variants)
+gives.
+
 Memory gives no proof of the address, because hostile code or a device
 can write the memory. Thus the `load` asserts the address, as
 [`bitcast`](#bitcast) of a `u64` does.

@@ -183,10 +183,11 @@ fn under(slot: u64, x: u64) -> Button {
 }
 ```
 
-The value of a variant is `u8` to `u64`, `i8` to `i64`, or an enum
-without values of `u8` to `u64`, so that memory holds it. A variant has at
-most one value. A value of `i8`, `i16`, or
-`i32` keeps its sign in memory:
+The value of a variant is `u8` to `u64`, `i8` to `i64`, an enum
+without values of `u8` to `u64`, or an address, as
+[Addresses in variants](#addresses-in-variants) gives, so that memory holds
+it. A variant has at most one value. A value of `i8`, `i16`, or `i32` keeps
+its sign in memory:
 
 ```wyst
 enum Step: u8 {
@@ -383,6 +384,90 @@ const row: [3]Key = []
 ```text
 main.wyst:6:21: error: `[]` gives 0 in each element of `[3]Key`, and no variant of enum `Key` has the tag 0
 ```
+
+### Addresses in variants
+
+The value of a variant can be the address of a record. A kind and the record
+of that kind are then one value, and `match` gives the address with the type of
+its variant, so code cannot take a record of one kind for that of another:
+
+```wyst
+struct Memory {
+  size: u64
+}
+
+struct Channel {
+  queued: u64
+}
+
+enum Object: u16 {
+  Free = 0
+  Memory(@var Memory) = 1
+  Channel(@var Channel) = 2
+  Line(u64) = 3
+}
+
+struct Slot {
+  object: Object
+  rights: u16
+}
+
+static_assert(size_of(Slot) == 24)
+
+fn name(slot: @var Slot, memory: @var Memory) {
+  store(slot, { object = .Memory(memory), rights = 1 })
+}
+
+fn clear(slot: @var Slot) {
+  match load(@slot.object) {
+    .Memory(memory) { store(@memory.size, 0) }
+    .Channel(channel) { store(@channel.queued, 0) }
+    _ {}
+  }
+}
+```
+
+The address is one that a
+[field can hold](/docs/addresses/#addresses-in-memory): `@T` or `@var T`,
+where `T` is `u8` to `u64`, `i8` to `i64`, or a plain struct. A struct of the
+same module comes before the enum. A variant of a `pub` enum takes only a `pub`
+struct, and an enum with an address of another struct is local to its module,
+as that struct is. In memory, the address is one word of 8 bytes. A tag that no variant
+has goes to the arm `_`, which gets no address. As each `load` of an address
+does, the `load` of the enum asserts the address of its variant, so keep such
+an enum only in memory that hostile code cannot write.
+
+Through a [read-only address](/docs/addresses/#read-only-addresses), each
+address of the enum is read-only too: the `match` gives `@T` for `@var T`, and
+the value is not a value of the enum with writable addresses:
+
+```wyst fails
+struct Memory {
+  size: u64
+}
+
+enum Object: u16 {
+  Free = 0
+  Memory(@var Memory) = 1
+}
+
+struct Slot {
+  object: Object
+}
+
+fn object_of(slot: @Slot) -> Object {
+  return load(@slot.object)
+}
+```
+
+```text
+main.wyst:15:10: error: expected Object, found Object of read-only addresses
+```
+
+A constant of a variant with an address is not implemented now, also in a
+constant table or as the first value of a module variable. A module variable
+can start with another variant, such as `.Free`, and take the address in an
+assignment.
 
 ## Enum constants
 
