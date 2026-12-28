@@ -688,9 +688,9 @@ In a program with a [vector table](/docs/boot-and-exceptions/), the code at
 EL0 selects values that come to the code at EL1. Thus each function outside
 `.el0` has a mask at each index: of an array, a slice, a `string`, an array
 of devices, and a bank of registers, and at the start and the length of a
-slice. The mask gives the index when its test holds, and else 0. The
-[proof](/docs/index-proofs/) stays necessary, so only a path that the CPU
-predicted wrong gives the 0.
+slice. The mask gives the index when its test holds, and else 0, or with an
+`and` the index modulo the length. The [proof](/docs/index-proofs/) stays
+necessary, so only a path that the CPU predicted wrong gives another index.
 
 | Test | Mask |
 | --- | --- |
@@ -754,8 +754,10 @@ slot:  and   x9, x1, #0xf
 
 The `and` of `slot` is the one of its source, `i & 15`.
 
-- The code has no `csdb`. A CPU that predicts the condition of a `csel` or
-  the value of a load needs one after the `csel`. The M1 predicts neither.
+- The code has no `csdb`. The architecture lets a CPU predict the result of
+  a `csel` or the value of a load, and only a `csdb` after the mask stops
+  that. A measurement on the M1 Ultra found no such prediction. That is no
+  promise of the architecture.
 - The mask is only for an index. On a wrong path, the CPU can still take the
   value of `.Some(v)` when the tag is `.None`, or run past a test that is
   not of an index.
