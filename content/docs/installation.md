@@ -24,7 +24,7 @@ The executable is `wync/target/release/wync`. Put it on your `PATH`, then
 run it with no arguments. It prints its usage and stops with status 2:
 
 ```text
-usage: wync build <file.wyst> --layout <layout-file> [--raw] -o <output>
+usage: wync build <file.wyst> --layout <layout-file> [--raw] [--indexes <file>] -o <output>
        wync fmt [<path>...]
        wync fmt --check <path>...
 ```
