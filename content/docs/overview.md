@@ -3,14 +3,13 @@ title: Overview
 summary: What Wyst is, what it does differently, and its state now.
 ---
 
-Wyst is a language for ARM64 code that runs with no operating system:
-kernels, boot code, and device drivers. Its compiler, `wync`, reads Wyst
-source and writes one AArch64 ELF executable. The QEMU `virt` board is the
-target now.
+Wyst is a systems language for ARM64. Its compiler, `wync`, reads Wyst
+source and a layout file. It writes an AArch64 ELF executable or a
+[raw image](/docs/elf-output/#raw-image).
 
-The goal of Wyst is low-level code that a reader can read and reason about.
-The language has 19 keywords, and its features are mainly the ones that
-kernel code needs.
+The [Hello, world!](/docs/hello-world/) example runs on the QEMU `virt`
+board. Vale, an operating system written in Wyst, runs on both QEMU
+`virt` and a Mac Studio with the M1 Ultra.
 
 ## A first look
 
@@ -63,15 +62,16 @@ a `DATA` value that is not a `u8`.
 
 ## State now
 
-Wyst is experimental and has no version number. The compiler is a Rust
-program. Its source is in a private repository now.
+Wyst is experimental and has no version number. The compiler is written
+in Rust. Its source repository is private.
 
-The language grows with one user: a new ARM64 kernel. A feature enters the
-compiler mainly when the next kernel module needs it. Thus the compiler
-does not implement some forms now, such as type parameters. [Status](/docs/status/) lists what exists now.
+The needs of Vale guide [the design of Wyst](/docs/goals/#how-wyst-grows).
+Some features, such as type parameters, are not implemented now.
+[Status](/docs/status/) lists the features and limits of the compiler.
 
 ## Next steps
 
-- [Install](/docs/installation/) the compiler and QEMU.
-- Build and run [Hello, world!](/docs/hello-world/) on QEMU.
+- See how [Hello, world!](/docs/hello-world/#how-it-works) writes each byte.
 - Read the [Language tour](/docs/modules/).
+- If you have access to the compiler repository,
+  [install the compiler and QEMU](/docs/installation/).
