@@ -6,7 +6,7 @@ summary: wync build, module paths, errors, exit status, symbols, and byte-identi
 ## wync build
 
 ```sh
-wync build <file.wyst> --layout <layout-file> [--raw] -o <output>
+wync build <file.wyst> --layout <layout-file> [--raw] [--indexes <file>] -o <output>
 ```
 
 `wync build` reads the module `<file.wyst>`, the layout file, the module
@@ -15,7 +15,8 @@ of the layout entry, the module of each
 and each module that they import. It writes one
 static AArch64 ELF executable. With `--raw`, it writes the
 [raw image](/docs/elf-output/#raw-image) of the same build in place of the
-ELF file.
+ELF file. With `--indexes`, it also writes the list of the indexes that
+have a [mask](/docs/code-generation/#masks-of-indexes).
 [Layout files](/docs/layout-files/) gives the format of the layout file.
 
 ## Module paths

@@ -677,6 +677,104 @@ The field `question` is at offset 96, so the first store has the offset
 97. The second store uses the `add` of the first. `table` stays in `x0`
 and `i` in `x1`, so the load of `element` is `ldr x0, [x0, x1, lsl #3]`.
 
+## Masks of indexes
+
+A CPU predicts a branch and runs code before it knows the condition. On a
+path that it predicted wrong, the comparison that proves an index does not
+hold. A load there can read each byte of the address space and leave a trace
+in a cache, which other code can measure. This is variant 1 of Spectre.
+
+In a program with a [vector table](/docs/boot-and-exceptions/), the code at
+EL0 selects values that come to the code at EL1. Thus each function outside
+`.el0` has a mask at each index: of an array, a slice, a `string`, an array
+of devices, and a bank of registers, and at the start and the length of a
+slice. The mask gives the index when its test holds, and else 0, or with an
+`and` the index modulo the length. The [proof](/docs/index-proofs/) stays
+necessary, so only a path that the CPU predicted wrong gives another index.
+
+| Test | Mask |
+| --- | --- |
+| `i < n`, with a constant power of two `n` | One `and` with `n - 1`. |
+| `i < n` | `cmp i, n`, and `csel`, which gives `i` or 0. |
+| The slice has `n` elements, for an address of a constant number of elements | `cmp` of the length and `n`, and `csel`, which gives the address or 0. |
+| The word before already holds the index below a constant `n`: an `and`, a shift, or a load of 1, 2, or 4 bytes | No code. |
+| A second access with the same index, while its register does not change | No code. |
+
+```wyst
+#[vector_table]
+const vectors = {
+  current_sp0_sync = stop
+  current_sp0_irq = stop
+  current_sp0_fiq = stop
+  current_sp0_serror = stop
+  current_spx_sync = stop
+  current_spx_irq = stop
+  current_spx_fiq = stop
+  current_spx_serror = stop
+  lower_aarch64_sync = stop
+  lower_aarch64_irq = stop
+  lower_aarch64_fiq = stop
+  lower_aarch64_serror = stop
+  lower_aarch32_sync = stop
+  lower_aarch32_irq = stop
+  lower_aarch32_fiq = stop
+  lower_aarch32_serror = stop
+}
+
+pub fn word(words: @[16]u64, i: u64) -> u64 {
+  return if i < 16 { load(@words[i]) } else { 0 }
+}
+
+pub fn byte(bytes: @[]u8, i: u64) -> u8 {
+  return if i < len(bytes) { load(@bytes[i]) } else { 0 }
+}
+
+pub fn slot(words: @[16]u64, i: u64) -> u64 {
+  return load(@words[i & 15])
+}
+
+fn stop() -> never {
+  trap()
+}
+```
+
+The loads of the three functions are:
+
+```text
+word:  and   x9, x1, #0xf
+       ldr   x0, [x0, x9, lsl #3]
+
+byte:  cmp   x2, x1
+       csel  x9, x2, xzr, lo
+       ldrb  w0, [x0, x9]
+
+slot:  and   x9, x1, #0xf
+       ldr   x0, [x0, x9, lsl #3]
+```
+
+The `and` of `slot` is the one of its source, `i & 15`.
+
+- The code has no `csdb`. The architecture lets a CPU predict the result of
+  a `csel` or the value of a load, and only a `csdb` after the mask stops
+  that. A measurement on the M1 Ultra found no such prediction. That is no
+  promise of the architecture.
+- The mask is only for an index. On a wrong path, the CPU can still take the
+  value of `.Some(v)` when the tag is `.None`, or run past a test that is
+  not of an index.
+- The compiler reads the words of each mask again after it makes a function.
+  The build stops when an index has no mask.
+
+`wync build --indexes masks.txt` writes one line for each index: its place,
+what it is, its function, and the address and the words of its mask. `held`
+is a word before the mask that holds the index, `same` is the index of an
+earlier mask, and `sum` is a sum with one:
+
+```text
+masks.wyst:22:34 index masks.word 0x40080064 and
+masks.wyst:26:42 index masks.byte 0x4008008c cmp csel
+masks.wyst:30:24 index masks.slot 0x40080078 held
+```
+
 ## Linking
 
 The linker puts each function in its section, in this order: the entry,
