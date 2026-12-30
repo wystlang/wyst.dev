@@ -1,9 +1,10 @@
 ---
-title: Installation
-summary: Build the compiler from its private repository and install QEMU.
+title: Build wync from source
+summary: Build the compiler from its private repository, install QEMU, and set up your editor.
 ---
 
-To build `wync`, you need access to the private `wystlang/wyst` repository.
+You need access to the private `wystlang/wyst` repository.
+See [compiler availability](/docs/status/#availability) for details.
 Without access, you can still read [Hello, world!](/docs/hello-world/)
 and see the [machine code](/docs/code-generation/#an-example) it produces.
 

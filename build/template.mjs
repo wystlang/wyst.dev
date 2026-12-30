@@ -49,7 +49,13 @@ function head({ title, description, url, assets, stylesheets }) {
 }
 
 function header(url) {
-	const current = (path) => url === path ? ' class="is-active" aria-current="page"' : "";
+	const current = (path) => {
+		if (url === path) return ' class="is-active" aria-current="page"';
+		if (path === "/docs/" && url?.startsWith(path) && url !== "/docs/status/") {
+			return ' class="is-active" aria-current="location"';
+		}
+		return "";
+	};
 	return `	<header class="site">
 		<div class="wrap nav">
 			<a class="brand" href="/" aria-label="Wyst home">
@@ -57,7 +63,7 @@ function header(url) {
 			</a>
 			<nav class="nav-links" aria-label="Primary">
 				<a href="/docs/"${current("/docs/")}>docs</a>
-				<a href="/docs/status/"${current("/docs/status/")}>status</a>
+				<a href="/docs/status/"${current("/docs/status/")}>compiler status</a>
 			</nav>
 		</div>
 	</header>`;
@@ -69,7 +75,7 @@ function footer() {
 			<p class="foot-simple-note"><b>“Wyst”</b> is pronounced “<b>wist</b>,” an old word meaning “to know.”</p>
 			<nav class="nav-links" aria-label="Website">
 				<a href="${GITHUB_URL}" rel="noopener">website source</a>
-				<a href="${GITHUB_URL}/blob/main/LICENSE.md" rel="noopener">license</a>
+				<a href="${GITHUB_URL}/blob/main/LICENSE.md" rel="noopener">website license</a>
 			</nav>
 		</div>
 	</footer>`;

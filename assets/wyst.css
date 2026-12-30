@@ -820,3 +820,11 @@ footer.site {
 		border-radius: 0;
 	}
 }
+
+@media (max-width: 374px) {
+	.home-page .nav,
+	.home-page .nav .nav-links {
+		gap: var(--space-xs);
+		font-size: var(--text-sm);
+	}
+}
