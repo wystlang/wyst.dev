@@ -121,6 +121,7 @@ test("search ranks page titles, headings, code and compiler messages", () => {
 	for (const [query, url] of [
 		["language tour", "/docs/tour/"],
 		["Vale", "/docs/vale/"],
+		["playground", "/playground/"],
 		[" INDEX   proofs ", "/docs/index-proofs/"],
 		["wync build", "/docs/compiler/#wync-build"],
 		["#[register_map]", "/docs/registers/#register-maps"],
@@ -158,7 +159,7 @@ test("each link inside the site goes to a page and a heading", () => {
 
 test("the sitemap lists each page", () => {
 	const sitemap = fs.readFileSync(path.join(outputDir, "sitemap.xml"), "utf8");
-	for (const url of ["/", "/docs/", ...pages.map((page) => page.url)]) {
+	for (const url of ["/", "/playground/", "/docs/", ...pages.map((page) => page.url)]) {
 		assert.ok(sitemap.includes(`<loc>https://wyst.dev${url}</loc>`), url);
 	}
 });

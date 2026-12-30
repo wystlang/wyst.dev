@@ -4,12 +4,6 @@
 	--doc-rail-max: 264px;
 }
 
-.nav-links a.is-active {
-	color: var(--text);
-	text-decoration-color: var(--accent);
-	text-decoration-thickness: 2px;
-}
-
 .doc-wrap {
 	display: grid;
 	grid-template-columns:

@@ -1,0 +1,192 @@
+.playground {
+	max-width: 1200px;
+	padding-block: clamp(16px, 4vw, 56px) 64px;
+}
+
+.playground h1 {
+	font-size: clamp(30px, 4vw, 52px);
+}
+
+.playground p {
+	margin-top: var(--space-sm);
+	font-size: var(--text-lg);
+	color: var(--copy-muted);
+}
+
+.workbench {
+	display: grid;
+	grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+	margin-top: var(--space-lg);
+	border: 1px solid var(--line-2);
+	border-radius: 16px;
+	overflow: hidden;
+	background: var(--bg-code);
+}
+
+.editor {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	border-right: 1px solid var(--line-solid);
+}
+
+.play-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-xs) var(--space-md);
+	gap: var(--space-sm);
+	background: var(--bg-code-2);
+	font: var(--text-sm) var(--mono);
+	color: var(--copy-muted);
+}
+
+.playground :is(button, input, select) {
+	min-height: 44px;
+	padding-inline: var(--space-sm);
+	border: 1px solid var(--line-2);
+	border-radius: 8px;
+	background: var(--bg-code);
+	color: var(--text);
+	font: var(--text-base) var(--mono);
+}
+
+.playground :is(button, select, summary) {
+	cursor: pointer;
+}
+
+.playground :is(button, select):hover {
+	border-color: var(--accent);
+}
+
+.playground #run {
+	color: var(--bg);
+	background: var(--accent);
+	font-weight: 600;
+	padding-inline: var(--space-lg);
+}
+
+.playground #run:hover {
+	background: var(--text);
+}
+
+.playground input {
+	flex: 1;
+	min-width: 0;
+}
+
+.playground textarea {
+	flex: auto;
+	display: block;
+	width: 100%;
+	height: 18rem;
+	min-height: 10rem;
+	resize: vertical;
+	tab-size: 2;
+	background: var(--bg-code);
+	color: var(--text);
+	caret-color: var(--accent);
+	padding: var(--space-md);
+	border: 0;
+	outline-offset: -2px;
+	font: var(--text-lg)/1.65 var(--mono);
+}
+
+.playground [aria-invalid] {
+	box-shadow: inset 3px 0 var(--syn-fn);
+}
+
+.results {
+	padding: var(--space-lg);
+	overflow-wrap: anywhere;
+}
+
+.results :is(h2, h3) {
+	font: var(--text-base) var(--mono);
+	color: var(--muted);
+}
+
+.results h3 {
+	margin: var(--space-lg) 0 var(--space-sm);
+	border-top: 1px solid var(--line-solid);
+	padding-top: var(--space-md);
+}
+
+.results strong {
+	display: block;
+	font: 560 clamp(26px, 3vw, 40px)/1.4 var(--mono);
+	color: var(--success);
+}
+
+.results code {
+	display: block;
+	margin-top: var(--space-2xs);
+	font-size: var(--text-md);
+	white-space: pre-wrap;
+}
+
+.results b {
+	display: block;
+	margin-top: var(--space-md);
+	color: var(--syn-fn);
+}
+
+.results button {
+	margin-top: var(--space-md);
+}
+
+.experiment strong {
+	color: var(--accent);
+	margin-right: var(--space-xs);
+}
+
+.playground details {
+	margin-top: var(--space-lg);
+	max-width: 72ch;
+}
+
+.playground summary {
+	padding-block: var(--space-sm);
+	font-size: var(--text-lg);
+}
+
+@media (max-width: 900px) {
+	.workbench {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.editor {
+		border-right: none;
+	}
+
+	.results {
+		padding: var(--space-md);
+	}
+
+	.playground :is(input, select) {
+		font-size: var(--text-lg);
+	}
+}
+
+@media (max-width: 560px) {
+	.workbench {
+		margin-inline: calc(-1 * var(--pad));
+		border-radius: 0;
+		border-inline: 0;
+	}
+
+	.play-bar {
+		padding-inline: var(--space-sm);
+		gap: var(--space-xs);
+	}
+
+	.playground textarea {
+		height: 18rem;
+		line-height: 1.45;
+		padding-inline: var(--space-sm);
+	}
+
+	.playground #run {
+		padding-inline: var(--space-sm);
+	}
+}

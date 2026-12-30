@@ -210,6 +210,12 @@ body.docs header.site .wrap {
 	text-decoration-color: transparent;
 }
 
+.nav-links a.is-active {
+	color: var(--text);
+	text-decoration-color: var(--accent);
+	text-decoration-thickness: 2px;
+}
+
 .nav-links a:hover,
 .nav-links a:focus-visible {
 	color: var(--text);
@@ -1201,6 +1207,12 @@ footer.site {
 		border-right: 0;
 		border-left: 0;
 		border-radius: 0;
+	}
+}
+
+@media (max-width: 540px) {
+	.nav-links a span {
+		display: none;
 	}
 }
 

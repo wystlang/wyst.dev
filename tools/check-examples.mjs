@@ -28,6 +28,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import MarkdownIt from "markdown-it";
+import { samples } from "../build/playground.mjs";
 import { EXAMPLES, exampleSource } from "../build/home.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -141,6 +142,13 @@ for (const file of fs.readdirSync(DOCS).filter((f) => f.endsWith(".md")).sort())
 		fs.writeFileSync(path.join(dir, example.name), example.source);
 		report(`content/docs/${file}:${example.line}`, check(dir, example.name, example.layout), example.expected);
 	}
+}
+
+for (const { file, source } of samples) {
+	if (EXAMPLES.some(example => example.file === file)) continue;
+	const dir = fs.mkdtempSync(path.join(work, "playground-"));
+	fs.writeFileSync(path.join(dir, file), source);
+	report(`content/playground/${file}`, check(dir, file), "");
 }
 
 for (const { file, layout } of EXAMPLES) {

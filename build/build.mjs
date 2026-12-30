@@ -9,12 +9,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import MarkdownIt from "markdown-it";
 import anchor from "markdown-it-anchor";
+import { playgroundBody } from "./playground.mjs";
 import { homeBody } from "./home.mjs";
 import {
 	docIndexPage,
 	docPage,
 	escapeHtml,
 	homePage,
+	playgroundPage,
 	notFoundPage,
 	SITE,
 } from "./template.mjs";
@@ -30,7 +32,7 @@ const DOCS = path.join(ROOT, "content", "docs");
 
 // These files get a content hash in their names, so that a browser can
 // keep them for a year.
-const FINGERPRINTED = ["wyst.css", "docs.css", "docs.js", "home.js", "search.mjs", "search-index.mjs"];
+const FINGERPRINTED = ["wyst.css", "docs.css", "docs.js", "home.js", "search.mjs", "search-index.mjs", "playground.css", "playground.mjs"];
 
 const SECURITY_HEADERS = `/*
   Content-Security-Policy: default-src 'none'; base-uri 'none'; connect-src 'none'; font-src 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' data:; script-src 'self'; style-src 'self'; upgrade-insecure-requests
@@ -259,6 +261,7 @@ export function build(outputDir = process.env.WYST_OUTPUT_DIR || path.join(ROOT,
 	const index = { ...readPage(path.join(DOCS, "index.md")), url: "/docs/" };
 	const intro = md.parse(index.body, {});
 	const sections = searchSections(index, intro);
+	sections.push({ title: "Playground", url: "/playground/", heading: "", text: "Edit and run small Wyst functions in your browser." });
 	const articles = pages.map((page) => {
 		const tokens = md.parse(page.body, {});
 		sections.push(...searchSections(page, tokens));
@@ -267,6 +270,7 @@ export function build(outputDir = process.env.WYST_OUTPUT_DIR || path.join(ROOT,
 	const assets = copyAssets(outputDir, sections);
 
 	write(outputDir, "/", homePage({ assets, body: homeBody(highlight) }));
+	write(outputDir, "/playground/", playgroundPage({ assets, body: playgroundBody() }));
 
 	write(
 		outputDir,
@@ -298,12 +302,12 @@ export function build(outputDir = process.env.WYST_OUTPUT_DIR || path.join(ROOT,
 	});
 
 	write(outputDir, "/404.html", notFoundPage({ assets }));
-	writeSitemap(outputDir, ["/", "/docs/", ...pages.map((page) => page.url)]);
+	writeSitemap(outputDir, ["/", "/playground/", "/docs/", ...pages.map((page) => page.url)]);
 	writeHeaders(outputDir, assets);
 	return { outputDir, pages };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	const { outputDir, pages } = build();
-	console.log(`built ${pages.length + 2} pages in ${path.relative(process.cwd(), outputDir) || "."}`);
+	console.log(`built ${pages.length + 3} pages in ${path.relative(process.cwd(), outputDir) || "."}`);
 }

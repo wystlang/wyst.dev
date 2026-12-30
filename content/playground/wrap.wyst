@@ -1,0 +1,3 @@
+fn advance(count: u8, step: u8) -> u8 {
+  return count + step
+}

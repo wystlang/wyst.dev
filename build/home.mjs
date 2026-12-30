@@ -37,6 +37,7 @@ export const EXAMPLES = [
 		change: ["const index = byte & 0x0f", "const index = (byte & 0x0f) + 1"],
 		fix: "Adding one can give index 16. The last digit is at index 15. Use the masked value directly.",
 		title: "Index proofs",
+		playground: true,
 		guide: "/docs/index-proofs/#what-the-checker-knows",
 		link: "How proofs work",
 		label: "low_digit(0x2A)",
@@ -91,6 +92,7 @@ function examplePanel(example, index, output, highlight) {
 		</div>
 		<div class="artifact-output">
 			<span>${escapeHtml(label)}</span>
+			${example.playground ? '<a href="/playground/">Edit and run</a>' : ""}
 			<pre><code>${escapeHtml(result)}</code></pre>
 		</div>`);
 

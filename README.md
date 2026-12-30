@@ -15,6 +15,7 @@ content/docs/      The documentation pages, one Markdown file each
 content/docs/nav.json
                    The sections of the documentation and the order of the pages
 content/home/      The Wyst examples on the homepage
+content/playground/ Additional functions for the browser interpreter
 build/             The build, the HTML templates, the Wyst highlighter, and the preview server
 assets/            Styles, scripts, fonts, and images
 tools/             The example check, which needs a Wyst compiler
@@ -70,7 +71,7 @@ from the `wystlang/wyst` repository, then run:
 npm run check:examples -- ../wyst/wync/target/debug/wync
 ```
 
-The command checks each example of the documentation and the homepage
+The command checks each example in the documentation, homepage and playground
 with `wync fmt --check` and the checker. The info string of a fence selects
 the check:
 
@@ -86,6 +87,19 @@ the check:
 The first example, `content/home/hello.wyst`, builds with its layout.
 To see its output, run it on QEMU as `/docs/hello-world/` shows.
 The other examples are modules that you can import into a program.
+
+### Playground
+
+Open `/playground/` to edit one function and its arguments. The JavaScript
+interpreter in `assets/interpreter.mjs` reads a subset of Wyst. It uses
+fixed-width integer arithmetic and simple bounds for shifts and string
+indexes. It has no loops in the input language, no calls to user functions
+and no access to a device. It never evaluates the input as JavaScript.
+The playground gives its own messages. Use `wync` for a full check.
+
+`build/playground.mjs` lists the examples. The first uses
+`content/home/hex.wyst`. Add other functions to `content/playground/`
+and check their results in `tests/playground.test.mjs`.
 
 ### Homepage assembly and diagnostics
 

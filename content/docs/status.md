@@ -9,6 +9,8 @@ There is no public download of `wync`. Its source is in the private
 `wystlang/wyst` repository. The public [website repository](https://github.com/wystlang/wyst.dev)
 contains the site, documentation, and examples.
 
+- Edit and run small functions in the [playground](/playground/).
+  It uses a browser interpreter for a subset of Wyst.
 - Read [Hello, world!](/docs/hello-world/#how-it-works) and inspect the
   [machine code](/docs/code-generation/#an-example) without installing anything.
 - With access to `wystlang/wyst`, you can [build wync](/docs/installation/)
