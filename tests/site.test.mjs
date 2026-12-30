@@ -55,6 +55,7 @@ test("search covers all documentation pages and links to their headings", () => 
 
 test("search ranks page titles, headings, code and compiler messages", () => {
 	for (const [query, url] of [
+		["language tour", "/docs/tour/"],
 		[" INDEX   proofs ", "/docs/index-proofs/"],
 		["wync build", "/docs/compiler/#wync-build"],
 		["#[register_map]", "/docs/registers/#register-maps"],

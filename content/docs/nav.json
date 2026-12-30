@@ -1,10 +1,10 @@
 [
   {
     "title": "Getting started",
-    "pages": ["overview", "hello-world"]
+    "pages": ["overview", "tour", "hello-world"]
   },
   {
-    "title": "Language tour",
+    "title": "Language guide",
     "pages": [
       "modules",
       "values",

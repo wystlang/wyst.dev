@@ -29,7 +29,7 @@ export function homeBody(highlight) {
 					<div class="notebook-intro">
 						<p>Declare a device register as read-only. The compiler rejects writes to it. Each read becomes one load instruction.</p>
 						<p>Wyst checks your assembly and proves that each array index is in bounds before the program runs.</p>
-						<p><a href="/docs/overview/">Explore Wyst</a> · <a href="/docs/code-generation/#an-example">See the machine code</a></p>
+						<p><a href="/docs/tour/">Ten-minute tour</a> · <a href="/docs/code-generation/#an-example">Machine code</a></p>
 						<p>Vale is an operating system written in Wyst, from the kernel and drivers to the network stack and web engine.</p>
 						<p>Wyst is experimental. <a href="/docs/status/#availability">The wync compiler is private.</a></p>
 					</div>

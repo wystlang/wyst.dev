@@ -71,7 +71,9 @@ Some features, such as type parameters, are not implemented now.
 
 ## Next steps
 
+- Take the [ten-minute language tour](/docs/tour/) to decode a message
+  and send it to a serial port.
 - See how [Hello, world!](/docs/hello-world/#how-it-works) writes each byte.
-- Read the [Language tour](/docs/modules/).
+- Start the [language guide](/docs/modules/) with modules and names.
 - If you have access to the compiler repository,
   [install the compiler and QEMU](/docs/installation/).
