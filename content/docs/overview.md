@@ -67,7 +67,7 @@ in Rust. Its source repository is private.
 
 The needs of Vale guide [the design of Wyst](/docs/goals/#how-wyst-grows).
 Some features, such as type parameters, are not implemented now.
-[Status](/docs/status/) lists the features and limits of the compiler.
+[Compiler status](/docs/status/) lists the features and limits of the compiler.
 
 ## Next steps
 

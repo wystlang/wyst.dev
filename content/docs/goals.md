@@ -9,7 +9,7 @@ to have no feature that kernel code does not use. The programmer writes
 only what the compiler cannot infer.
 
 Some goals on this page name forms that are not implemented now.
-[Status](/docs/status/) tells what the compiler implements now.
+[Compiler status](/docs/status/) tells what the compiler implements now.
 
 ## What Wyst keeps
 

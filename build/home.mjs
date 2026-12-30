@@ -31,7 +31,7 @@ export function homeBody(highlight) {
 						<p>Wyst checks your assembly and proves that each array index is in bounds before the program runs.</p>
 						<p><a href="/docs/overview/">Explore Wyst</a> · <a href="/docs/code-generation/#an-example">See the machine code</a></p>
 						<p>Vale is an operating system written in Wyst, from the kernel and drivers to the network stack and web engine.</p>
-						<p>Wyst is experimental. Its compiler, wync, is private.</p>
+						<p>Wyst is experimental. <a href="/docs/status/#availability">The wync compiler is private.</a></p>
 					</div>
 				</div>
 				<p class="project-meta">

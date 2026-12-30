@@ -1,11 +1,16 @@
 ---
 title: Hello, world!
-summary: Write, build, and run a bare-metal program on QEMU.
+summary: See how a bare-metal ARM64 program writes a line of text on QEMU.
 ---
 
 This program writes `Hello, World!` to the UART of the QEMU `virt` board,
 then stops QEMU. It has no operating system: the program sets its own
 stack, sets up the UART, and writes each byte itself.
+
+You can follow [how it works](#how-it-works) and inspect the
+[machine code](/docs/code-generation/#an-example) without the compiler.
+To [build and run](#build-and-run) the program, you need
+[the private compiler and QEMU](/docs/installation/).
 
 ## The program
 

@@ -1,13 +1,18 @@
 ---
-title: Status
-summary: What the compiler supports and how to work around current limits.
+title: Compiler status
+summary: Availability of wync, supported features, and workarounds for current limits.
 ---
 
-The compiler does not implement some forms of the
-[grammar](/docs/syntax/) and of the design yet. For these forms, the
-compiler names the feature and says "not implemented now", as in
-`error: a type parameter is not implemented now`.
-See [Not implemented now](#not-implemented-now) for alternatives.
+## Availability
+
+There is no public download of `wync`. Its source is in the private
+`wystlang/wyst` repository. The public [website repository](https://github.com/wystlang/wyst.dev)
+contains the site, documentation, and examples.
+
+- Read [Hello, world!](/docs/hello-world/#how-it-works) and inspect the
+  [machine code](/docs/code-generation/#an-example) without installing anything.
+- With access to `wystlang/wyst`, you can [build wync](/docs/installation/)
+  and [run the example](/docs/hello-world/#build-and-run) on QEMU.
 
 ## Implemented now
 
@@ -57,8 +62,9 @@ static_assert(clock_key == 0x434c_4b4d)
 
 ## Not implemented now
 
-These forms are in the grammar or the design. Each one enters mainly when the
-kernel needs it:
+The [grammar](/docs/syntax/) and design include forms that the compiler
+does not implement now. For these forms, the compiler names the feature,
+as in `error: a type parameter is not implemented now`.
 
 | Form | Now |
 | --- | --- |

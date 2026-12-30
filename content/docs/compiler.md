@@ -5,6 +5,9 @@ summary: wync build, module paths, errors, exit status, symbols, and byte-identi
 
 ## wync build
 
+To use `wync build`, first [build the compiler](/docs/installation/)
+from its private repository.
+
 ```sh
 wync build <file.wyst> --layout <layout-file> [--raw] [--indexes <file>] -o <output>
 ```
