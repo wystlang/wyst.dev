@@ -1,15 +1,16 @@
 ---
-title: Installation
-summary: Build the compiler, install QEMU, and set up your editor.
+title: Build wync from source
+summary: Build the compiler from its private repository, install QEMU, and set up your editor.
 ---
 
-You need three things: the compiler, `wync`; QEMU, to run programs; and an
-editor that formats Wyst files on save.
+You need access to the private `wystlang/wyst` repository.
+See [compiler availability](/docs/status/#availability) for details.
+Without access, you can still read [Hello, world!](/docs/hello-world/)
+and see the [machine code](/docs/code-generation/#an-example) it produces.
 
 ## The compiler
 
-`wync` is a Rust program. Its source is in the `wystlang/wyst` repository,
-which is private now. The repository pins the Rust toolchain in
+`wync` is a Rust program. The repository pins the Rust toolchain in
 `rust-toolchain.toml`, and `rustup` installs that toolchain on the first
 build. `cargo` also needs a linker for the host. On macOS, install the
 Xcode Command Line Tools with `xcode-select --install`.
@@ -24,7 +25,7 @@ The executable is `wync/target/release/wync`. Put it on your `PATH`, then
 run it with no arguments. It prints its usage and stops with status 2:
 
 ```text
-usage: wync build <file.wyst> --layout <layout-file> [--raw] -o <output>
+usage: wync build <file.wyst> --layout <layout-file> [--raw] [--indexes <file>] -o <output>
        wync fmt [<path>...]
        wync fmt --check <path>...
 ```
@@ -41,7 +42,7 @@ Homebrew:
 brew install qemu
 ```
 
-The compiler tests pass with QEMU 11.1.2. Pin the version that works for
+The compiler tests pass with QEMU 11.1.4. Pin the version that works for
 you with `brew pin qemu`, and upgrade it as a separate step.
 [Running on QEMU](/docs/qemu/) gives the command line.
 

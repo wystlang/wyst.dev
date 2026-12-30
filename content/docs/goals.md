@@ -9,7 +9,7 @@ to have no feature that kernel code does not use. The programmer writes
 only what the compiler cannot infer.
 
 Some goals on this page name forms that are not implemented now.
-[Status](/docs/status/) tells what the compiler implements now.
+[Compiler status](/docs/status/) tells what the compiler implements now.
 
 ## What Wyst keeps
 
@@ -123,7 +123,11 @@ change before it enters:
 
 ## How Wyst grows
 
-A new ARM64 kernel is the one user of Wyst. It is written one module at a
-time, together with the compiler. A feature enters the compiler mainly
-when the next kernel module needs it, and the kernel's QEMU boot check is
-the acceptance test for each compiler change.
+Vale is an ARM64 operating system written in Wyst. Its kernel, drivers,
+network stack, and web engine guide the design of the language. A new
+feature must meet a current or planned need in Vale.
+
+I make the language and compiler decisions. Coding agents write the
+implementation. I use compiler tests and fuzzing to check the result.
+The kernel checks build the same image twice, compare the two files
+byte for byte, and boot Vale on QEMU.
