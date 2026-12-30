@@ -78,7 +78,10 @@ test("each compiler view copies the saved instructions or the exact error", () =
 			assert.ok(panel.includes(`aria-controls="view-${key}"`));
 			assert.ok(panel.includes(`data-copy-target="${key}"`));
 			const code = panel.split(`<code id="${key}">`)[1].split("</code>")[0];
-			assert.equal(code.replace(/<[^>]+>/g, ""), escapeHtml(text), key);
+			const plain = code.replaceAll('<span class="address">', "")
+				.replaceAll('<span class="opcode">', "")
+				.replaceAll("</span>", "");
+			assert.equal(plain, escapeHtml(text), key);
 		}
 		const error = panel.split(`id="view-error-${id}"`)[1];
 		assert.ok(exampleSource(file).includes(good));
