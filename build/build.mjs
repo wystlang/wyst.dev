@@ -77,8 +77,9 @@ function permalink(slug, _options, state, index) {
 function markdown() {
 	const md = new MarkdownIt({
 		html: false,
-		highlight(code, lang) {
-			const cls = lang ? ` language-${escapeHtml(lang)}` : "";
+		highlight(code, lang, info) {
+			let cls = lang ? ` language-${escapeHtml(lang)}` : "";
+			if (lang === "wyst" && info === "fails") cls += " wyst-fails";
 			return `<pre class="wyst-code${cls}"><code>${highlight(code, lang)}</code></pre>`;
 		},
 	});

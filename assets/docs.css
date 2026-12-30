@@ -314,6 +314,12 @@ body.docs footer.site .wrap {
 	white-space: pre;
 }
 
+/* Compiler messages can wrap. Disassembly needs aligned columns. */
+.doc-body .wyst-fails + .language-text code {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 .doc-pager {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));

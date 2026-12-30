@@ -4,9 +4,9 @@ summary: The grammar of Wyst on one page.
 ---
 
 This page gives the full grammar of Wyst. Type parameters are not
-implemented now. When a page of the tour gives a form of the grammar as an
+implemented now. When a page of the guide gives a form of the grammar as an
 error, such as a `linear` enum, the message names the rule. The pages of the
-[Language tour](/docs/modules/) give the meaning of each form.
+[language guide](/docs/modules/) give the meaning of each form.
 
 The grammar is a parsing expression grammar: `/` is an ordered choice,
 `?` is optional, `*` is zero or more, and `+` is one or more.
