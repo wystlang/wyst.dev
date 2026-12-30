@@ -51,6 +51,12 @@ previous and next links. Link to another page with its URL, such as
 `/docs/values/#strings`. `npm test` fails on a link to a page or a heading
 that does not exist.
 
+Use **Search docs** or press **Ctrl+K** (**Command+K** on macOS) to
+search titles, headings, text, and code. Use the arrow keys to select a
+result, **Enter** to open it, and **Escape** to close search.
+The build generates the search index from the documentation. The browser
+loads it when you open search and matches queries locally.
+
 Write in ASD-STE100 Simplified Technical English. State current facts. For
 a form that the grammar has but the compiler refuses, say that it is "not
 implemented now", not that the language forbids it.

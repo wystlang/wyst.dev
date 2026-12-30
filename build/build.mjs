@@ -30,7 +30,7 @@ const DOCS = path.join(ROOT, "content", "docs");
 
 // These files get a content hash in their names, so that a browser can
 // keep them for a year.
-const FINGERPRINTED = ["wyst.css", "docs.css", "docs.js", "home.js"];
+const FINGERPRINTED = ["wyst.css", "docs.css", "docs.js", "home.js", "search.mjs", "search-index.mjs"];
 
 const SECURITY_HEADERS = `/*
   Content-Security-Policy: default-src 'none'; base-uri 'none'; connect-src 'none'; font-src 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' data:; script-src 'self'; style-src 'self'; upgrade-insecure-requests
@@ -125,6 +125,27 @@ function toc(tokens) {
 	return `<ul class="doc-toc-list">\n\t\t\t\t${items.join("\n\t\t\t\t")}\n\t\t\t</ul>`;
 }
 
+// Use the same heading IDs as the page. Index the text before syntax highlighting.
+function searchSections({ title, url, summary }, tokens) {
+	const sections = [{ title, url, heading: "", text: summary }];
+	for (let i = 0; i < tokens.length; i++) {
+		const token = tokens[i];
+		if (token.type === "heading_open" && token.attrGet("id")) {
+			const heading = headingText(tokens[++i]);
+			sections.push({ title, url: url + "#" + token.attrGet("id"), heading, text: "" });
+		} else if (token.type === "inline") {
+			const text = token.children.map((child) =>
+				child.type === "softbreak" || child.type === "hardbreak" ? " " : child.content
+			).join("");
+			sections.at(-1).text += " " + text;
+		} else if (token.type === "fence" || token.type === "code_block") {
+			sections.at(-1).text += " " + token.content;
+		}
+	}
+	for (const section of sections) section.text = section.text.replace(/\s+/g, " ").trim();
+	return sections;
+}
+
 // The front matter is `key: value` lines between two `---` lines.
 function readPage(file) {
 	const text = fs.readFileSync(file, "utf8");
@@ -169,13 +190,15 @@ function write(outputDir, url, html) {
 	fs.writeFileSync(file, html);
 }
 
-function copyAssets(outputDir) {
+function copyAssets(outputDir, sections) {
 	const source = path.join(ROOT, "assets");
 	const target = path.join(outputDir, "assets");
 	fs.cpSync(source, target, { recursive: true });
+	// A same-origin module loads on demand without a fetch endpoint.
+	fs.writeFileSync(path.join(target, "search-index.mjs"), `export default ${JSON.stringify(sections)};\n`);
 	const assets = {};
 	for (const name of FINGERPRINTED) {
-		const bytes = fs.readFileSync(path.join(source, name));
+		const bytes = fs.readFileSync(path.join(target, name));
 		const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 8);
 		const ext = path.extname(name);
 		const hashed = `${name.slice(0, -ext.length)}.${hash}${ext}`;
@@ -229,14 +252,21 @@ export function build(outputDir = process.env.WYST_OUTPUT_DIR || path.join(ROOT,
 	fs.rmSync(outputDir, { recursive: true, force: true });
 	fs.mkdirSync(outputDir, { recursive: true });
 	fs.copyFileSync(path.join(ROOT, "robots.txt"), path.join(outputDir, "robots.txt"));
-	const assets = copyAssets(outputDir);
 	const md = markdown();
 	const nav = readNav();
 	const pages = nav.flatMap((group) => group.pages);
+	const index = { ...readPage(path.join(DOCS, "index.md")), url: "/docs/" };
+	const intro = md.parse(index.body, {});
+	const sections = searchSections(index, intro);
+	const articles = pages.map((page) => {
+		const tokens = md.parse(page.body, {});
+		sections.push(...searchSections(page, tokens));
+		return tokens;
+	});
+	const assets = copyAssets(outputDir, sections);
 
 	write(outputDir, "/", homePage({ assets, body: homeBody(highlight) }));
 
-	const index = readPage(path.join(DOCS, "index.md"));
 	write(
 		outputDir,
 		"/docs/",
@@ -245,12 +275,12 @@ export function build(outputDir = process.env.WYST_OUTPUT_DIR || path.join(ROOT,
 			nav,
 			title: index.title,
 			summary: index.summary,
-			introHtml: md.render(index.body),
+			introHtml: md.renderer.render(intro, md.options, {}),
 		}),
 	);
 
 	pages.forEach((page, i) => {
-		const tokens = md.parse(page.body, {});
+		const tokens = articles[i];
 		write(
 			outputDir,
 			page.url,
