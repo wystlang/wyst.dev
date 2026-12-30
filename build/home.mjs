@@ -8,6 +8,10 @@ const HOME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../cont
 export const EXAMPLES = [
 	{
 		file: "hello.wyst",
+		symbol: "hello.init",
+		note: "Each <code>str</code> writes one register. The <code>ldr</code> and <code>tbnz</code> instructions repeat until the UART is idle.",
+		change: ["uart.IBRD.write(DIVINT = 13)", "uart.IBRD.write(DIVINT = 65536)"],
+		fix: "DIVINT is a 16-bit field. Its largest value is 65535. Use 13 with the fractional divisor 1 for about 115200 baud.",
 		title: "Hello, world!",
 		layout: "hello.layout",
 		guide: "/docs/hello-world/#the-layout",
@@ -16,6 +20,10 @@ export const EXAMPLES = [
 	},
 	{
 		file: "uart.wyst",
+		symbol: "uart.try_write",
+		note: "<code>ldr</code> reads the flags once. If bit 5 is clear, <code>tbz</code> branches to the store. Otherwise the function returns false.",
+		change: ["uart.DR.write(DATA = byte)", "uart.FR.write(TXFF = true)"],
+		fix: "The UART sets TXFF. Read that flag in FR and write the byte to the data register DR.",
 		title: "Registers",
 		guide: "/docs/registers/#reading-and-writing",
 		link: "Register access",
@@ -24,6 +32,10 @@ export const EXAMPLES = [
 	},
 	{
 		file: "hex.wyst",
+		symbol: "hex.low_digit",
+		note: "<code>and</code> keeps the low four bits. The compiler proves the index is in bounds, so <code>ldrb</code> can load the byte without a run-time check.",
+		change: ["const index = byte & 0x0f", "const index = (byte & 0x0f) + 1"],
+		fix: "Adding one can give index 16. The last digit is at index 15. Use the masked value directly.",
 		title: "Index proofs",
 		guide: "/docs/index-proofs/#what-the-checker-knows",
 		link: "How proofs work",
@@ -32,6 +44,10 @@ export const EXAMPLES = [
 	},
 	{
 		file: "bits.wyst",
+		symbol: "bits.swap",
+		note: "<code>rev</code> reverses the four bytes. Then <code>ubfx</code> takes the low 32 bits for the return value.",
+		change: ["rev out.w, word.w", "rev out.w, word.x"],
+		fix: "Both operands of rev must have the same width. Use .w for both to reverse a 32-bit word.",
 		title: "Assembly",
 		guide: "/docs/assembly/#outputs",
 		link: "Assembly outputs",
@@ -44,33 +60,82 @@ export function exampleSource(file) {
 	return fs.readFileSync(path.join(HOME, file), "utf8");
 }
 
-function examplePanel(example, index, highlight) {
-	const { file, title, layout, guide, link, label, result } = example;
+function view(id, { kind, title, name, copy, guide }, body) {
+	const key = `${kind}-${id}`;
+	return `<input class="view-choice visually-hidden" type="radio" name="view-${id}" id="show-${key}" aria-controls="view-${key}"${kind === "source" ? " checked" : ""} />
+		<label for="show-${key}">${title}</label>
+		<div class="example-view" id="view-${key}">
+			<div class="artifact-bar">
+				<div class="artifact-actions">
+					${name}
+					<button class="artifact-copy" type="button" aria-label="Copy ${copy}" aria-controls="${key}" aria-describedby="status-${key}" data-copy-target="${key}" hidden>copy</button>
+				</div>
+				${guide}
+				<span id="status-${key}" class="visually-hidden" role="status"></span>
+			</div>
+			${body}
+		</div>`;
+}
+
+function examplePanel(example, index, output, highlight) {
+	const { file, title, layout, guide, link, label, result, symbol, change, fix, note } = example;
 	const id = path.basename(file, ".wyst");
 	const name = layout ? `<a href="/docs/hello-world/">${file}</a>` : `<span>${file}</span>`;
+	const source = view(id, {
+		kind: "source", title: "Source", name, copy: file,
+		guide: `<a href="${guide}">${escapeHtml(layout ?? link)}</a>`,
+	},
+		`<div class="source-viewport">
+			<pre class="wyst-code" aria-label="${file} source" tabindex="0"><code id="source-${id}">${highlight(exampleSource(file), "wyst")}</code></pre>
+			<span class="source-scroll-hint" aria-hidden="true">scroll for more code ↓</span>
+		</div>
+		<div class="artifact-output">
+			<span>${escapeHtml(label)}</span>
+			<pre><code>${escapeHtml(result)}</code></pre>
+		</div>`);
+
+	const instructions = output.assembly.map((line) => escapeHtml(line).replace(
+		/^(\w+:)( +)(\w+)/, '<span class="address">$1</span>$2<span class="opcode">$3</span>',
+	)).join("\n");
+	const machine = view(id, {
+		kind: "arm64", title: "ARM64", name: symbol, copy: "ARM64 assembly",
+		guide: '<a href="/docs/code-generation/">Code generation</a>',
+	},
+		`<div class="compiler-output">
+			<h3>Generated assembly for <code>${symbol}</code></h3>
+			<pre><code id="arm64-${id}">${instructions}</code></pre>
+			<p>${note}</p>
+		</div>`);
+
+	const [good, bad] = change;
+	const diagnostic = view(id, {
+		kind: "error", title: "Diagnostics", name: file, copy: "compiler error",
+		guide: '<a href="/docs/compiler/#errors">Compiler errors</a>',
+	},
+		`<div class="compiler-output">
+			<h3>Changed line</h3>
+			<pre class="wyst-code"><code>${highlight(bad, "wyst")}</code></pre>
+			<h3>Error from wync</h3>
+			<pre class="diagnostic"><code id="error-${id}">${escapeHtml(output.diagnostic)}</code></pre>
+			<h3>Correct line</h3>
+			<pre class="wyst-code"><code>${highlight(good, "wyst")}</code></pre>
+			<p>${escapeHtml(fix)}</p>
+		</div>`);
+
 	return `<input class="example-choice visually-hidden" type="radio" name="example" id="select-${id}" aria-controls="panel-${id}"${index === 0 ? " checked" : ""} />
 					<label for="select-${id}">${escapeHtml(title)}</label>
 					<figure class="example-panel" id="panel-${id}" aria-label="${escapeHtml(title)}">
-						<div class="artifact-bar">
-							<div class="artifact-actions">
-								${name}
-								<button class="artifact-copy" type="button" aria-label="Copy ${file}" aria-controls="source-${id}" aria-describedby="status-${id}" data-copy-target="source-${id}" hidden>copy</button>
-							</div>
-							<a href="${guide}">${escapeHtml(layout ?? link)}</a>
-							<span id="status-${id}" class="visually-hidden" role="status"></span>
-						</div>
-						<div class="source-viewport">
-							<pre class="wyst-code" aria-label="${file} source" tabindex="0"><code id="source-${id}">${highlight(exampleSource(file), "wyst")}</code></pre>
-							<span class="source-scroll-hint" aria-hidden="true">scroll for more code ↓</span>
-						</div>
-						<div class="artifact-output">
-							<span>${escapeHtml(label)}</span>
-							<pre><code>${escapeHtml(result)}</code></pre>
-						</div>
+						<fieldset class="example-views">
+							<legend class="visually-hidden">View for ${file}</legend>
+							${source}
+							${machine}
+							${diagnostic}
+						</fieldset>
 					</figure>`;
 }
 
 export function homeBody(highlight) {
+	const output = JSON.parse(exampleSource("output.json"));
 	return `		<main id="main" class="home-split">
 			<section class="notebook-hero" aria-labelledby="page-title">
 				<h1 id="page-title">
@@ -96,7 +161,7 @@ export function homeBody(highlight) {
 				<h2 id="example-title" class="visually-hidden">Wyst examples</h2>
 				<fieldset class="artifact source-artifact">
 					<legend class="visually-hidden">Choose a code example</legend>
-					${EXAMPLES.map((example, i) => examplePanel(example, i, highlight)).join("\n\t\t\t\t\t")}
+					${EXAMPLES.map((example, i) => examplePanel(example, i, output[example.file], highlight)).join("\n\t\t\t\t\t")}
 				</fieldset>
 			</section>
 		</main>`;

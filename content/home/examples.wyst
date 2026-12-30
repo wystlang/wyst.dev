@@ -1,0 +1,21 @@
+import bits
+import hex
+import runtime.semihost
+import uart
+
+#[naked]
+pub fn _start() -> never {
+  asm(top in x0 = __stack_top) {
+    add sp, x0, #0
+  }
+
+  main()
+}
+
+fn main() -> never {
+  if hex.low_digit(0x2a) != 'A' { semihost.test_exit(1) }
+  if bits.swap(0x1234_5678) != 0x7856_3412 { semihost.test_exit(2) }
+  if !uart.try_write('A') { semihost.test_exit(3) }
+
+  semihost.test_exit(0)
+}

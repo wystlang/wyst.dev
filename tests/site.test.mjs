@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { search } from "../assets/search.mjs";
 import { build, highlight } from "../build/build.mjs";
 import { EXAMPLES, exampleSource } from "../build/home.mjs";
+import { escapeHtml } from "../build/template.mjs";
 
 let outputDir;
 let pages;
@@ -58,6 +59,31 @@ test("each homepage choice shows and copies its own Wyst source", () => {
 		assert.ok(panels[i].includes(`data-copy-target="source-${id}"`), file);
 		const code = highlight(exampleSource(file), "wyst");
 		assert.ok(panels[i].includes(`<code id="source-${id}">${code}</code>`), file);
+	}
+});
+
+test("each compiler view copies the saved instructions or the exact error", () => {
+	const html = fs.readFileSync(fileFor("/"), "utf8");
+	const output = JSON.parse(exampleSource("output.json"));
+	for (const { file, change: [good, bad] } of EXAMPLES) {
+		const id = path.basename(file, ".wyst");
+		const { assembly, diagnostic } = output[file];
+		const panel = html.split(`id="panel-${id}"`)[1].split("</figure>")[0];
+		assert.equal(panel.match(/ checked/g)?.length, 1);
+		assert.ok(panel.includes(`aria-controls="view-source-${id}" checked`));
+		assert.ok(assembly.length > 0);
+		assert.ok(diagnostic.startsWith(file + ":"));
+		for (const [kind, text] of [["arm64", assembly.join("\n")], ["error", diagnostic]]) {
+			const key = `${kind}-${id}`;
+			assert.ok(panel.includes(`aria-controls="view-${key}"`));
+			assert.ok(panel.includes(`data-copy-target="${key}"`));
+			const code = panel.split(`<code id="${key}">`)[1].split("</code>")[0];
+			assert.equal(code.replace(/<[^>]+>/g, ""), escapeHtml(text), key);
+		}
+		const error = panel.split(`id="view-error-${id}"`)[1];
+		assert.ok(exampleSource(file).includes(good));
+		assert.ok(error.includes(highlight(bad, "wyst")));
+		assert.ok(error.includes(highlight(good, "wyst")));
 	}
 });
 

@@ -19,7 +19,8 @@
 //   ```layout check         the layout of the ```wyst example directly
 //                           after it, in place of the layout below
 //
-// Check each homepage module and build hello.wyst with its layout.
+// Build the homepage programs and check the disassembly and error text.
+// Use --update-home after the compiler path to save new output.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -148,6 +149,76 @@ for (const { file, layout } of EXAMPLES) {
 	report(`content/home/${file}`, check(home, file, layout && exampleSource(layout)), "");
 }
 
-fs.rmSync(work, { recursive: true, force: true });
+// Only reachable functions have code. The second program calls the three
+// modules with the arguments from the homepage.
+function homeOutput(dir) {
+	for (const file of ["examples.wyst", ...EXAMPLES.map((example) => example.file)]) {
+		fs.writeFileSync(path.join(dir, file), exampleSource(file));
+	}
+	report("content/home/examples.wyst", formatChange(dir, "examples.wyst"), "");
+	const base = exampleSource("hello.layout");
+	fs.writeFileSync(path.join(dir, "hello.layout"), base);
+	fs.writeFileSync(path.join(dir, "examples.layout"), base.replace("hello._start", "examples._start"));
+
+	function compile(program, target = program + ".elf") {
+		return run(["build", program + ".wyst", "--layout", program + ".layout", "-o", target], dir);
+	}
+
+	for (const program of ["hello", "examples"]) {
+		const build = compile(program);
+		if (build.status !== 0) throw new Error(build.stderr);
+	}
+
+	const output = {};
+	for (const { file, symbol, layout, change: [good, bad] } of EXAMPLES) {
+		const program = layout ? "hello" : "examples";
+		const assembly = disassemble(dir, program, symbol);
+		const source = exampleSource(file);
+		if (source.split(good).length !== 2) throw new Error(`${file}: expected one occurrence of ${good}`);
+		fs.writeFileSync(path.join(dir, file), source.replace(good, bad));
+		const error = compile(program, "invalid.elf");
+		fs.writeFileSync(path.join(dir, file), source);
+		if (error.status !== 1 || !error.stderr.startsWith(file + ":")) {
+			throw new Error(`${file}: expected a diagnostic for ${bad}, got ${error.stderr || "none"}`);
+		}
+		output[file] = { assembly, diagnostic: error.stderr };
+	}
+	return output;
+}
+
+function disassemble(cwd, program, symbol) {
+	const tool = process.env.WYST_OBJDUMP || (process.platform === "darwin" ? "objdump" : "llvm-objdump");
+	const args = ["-d", "--no-show-raw-insn", "--disassemble-symbols=" + symbol, program + ".elf"];
+	const dump = spawnSync(tool, args, { cwd, encoding: "utf8" });
+	if (dump.error) throw dump.error;
+	if (dump.status !== 0) throw new Error(dump.stderr);
+	const lines = [];
+	for (const line of dump.stdout.split("\n")) {
+		// Omit the disassembler's symbol and decimal annotations.
+		const instruction = line.split(/\s+(?:<|\/\/)/)[0].trim();
+		const match = instruction.match(/^([0-9a-f]+:)\s+(\S+)\s*(.*)$/);
+		if (match) lines.push(`${match[1]}  ${match[2].padEnd(6)}${match[3]}`.trimEnd());
+	}
+	if (!lines.length) throw new Error(`No assembly for ${symbol}`);
+	return lines;
+}
+
+const home = fs.mkdtempSync(path.join(work, "home-"));
+let output;
+try {
+	output = homeOutput(home);
+} finally {
+	fs.rmSync(work, { recursive: true, force: true });
+}
+const snapshot = path.join(ROOT, "content/home/output.json");
+if (process.argv.includes("--update-home") && !failures) {
+	fs.writeFileSync(snapshot, JSON.stringify(output, null, "\t") + "\n");
+}
+const saved = JSON.parse(fs.readFileSync(snapshot, "utf8"));
+for (const [file, { assembly, diagnostic }] of Object.entries(output)) {
+	report(file + " assembly", assembly.join("\n"), saved[file]?.assembly.join("\n"));
+	report(file + " diagnostic", diagnostic, saved[file]?.diagnostic);
+}
+
 console.log(`${count - failures} of ${count} examples pass`);
 process.exitCode = failures ? 1 : 0;

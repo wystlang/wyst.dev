@@ -87,6 +87,27 @@ The first example, `content/home/hello.wyst`, builds with its layout.
 To see its output, run it on QEMU as `/docs/hello-world/` shows.
 The other examples are modules that you can import into a program.
 
+### Homepage assembly and diagnostics
+
+Select **ARM64** to see the instructions of one function in the selected
+example. Select **Diagnostics** to see the error that one change causes
+and the line that corrects it. The site reads the saved compiler output
+from `content/home/output.json`. The browser does not run the compiler.
+
+`check:examples` builds `hello.wyst` and `examples.wyst`. The second
+program calls the three other functions so that the compiler generates
+their code. The check compares the disassembly and the exact error for
+each changed line with the saved output. It uses the LLVM disassembler
+(`objdump` on macOS, `llvm-objdump` elsewhere). Set `WYST_OBJDUMP` to
+use a different path to that tool.
+
+To update the saved output after a change, run the command below. Review
+the instructions, messages, and explanations before you commit.
+
+```sh
+npm run check:examples -- ../wyst/wync/target/debug/wync --update-home
+```
+
 Run the check after each compiler change that affects the language. CI does
 not run it, because the compiler repository is private.
 
