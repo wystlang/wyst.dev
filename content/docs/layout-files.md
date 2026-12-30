@@ -247,9 +247,10 @@ fn run() -> never {
   A CPU that runs one by a defect takes an exception.
 - No word comes after the last function, so `end(s)` is the end of its code.
 
-`M` gives the place of a function, and not that of a loop in it. A loop that
-goes across the border of a line does so in each build, until the code of
-its function changes.
+`M` gives the place of a function, and not that of a loop in it. When `M` is
+at least the size of a line, a loop is at the same place in a line in each
+build, until the code of its function changes. With a smaller `M`, a loop can
+go across the border of a line in one build, and not in the next.
 
 The alignment of the section must be at least `M`. With this layout:
 
