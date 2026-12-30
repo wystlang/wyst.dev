@@ -6,10 +6,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { search } from "../assets/search.mjs";
 import { build } from "../build/build.mjs";
 
 let outputDir;
 let pages;
+let sections;
 
 function htmlFiles(dir) {
 	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -28,12 +31,43 @@ function ids(file) {
 	return new Set([...fs.readFileSync(file, "utf8").matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 }
 
-before(() => {
+before(async () => {
 	outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "wyst-site-"));
 	({ pages } = build(outputDir));
+	const html = fs.readFileSync(fileFor("/docs/"), "utf8");
+	const [, index] = html.match(/data-index="(\/assets\/search-index\.[0-9a-f]{8}\.mjs)"/);
+	sections = (await import(pathToFileURL(fileFor(index)))).default;
 });
 
 after(() => fs.rmSync(outputDir, { recursive: true, force: true }));
+
+test("search covers all documentation pages and links to their headings", () => {
+	const urls = new Set(sections.map((section) => section.url));
+	assert.equal(urls.size, sections.length);
+	for (const url of ["/docs/", ...pages.map((page) => page.url)]) {
+		assert.ok(urls.has(url), url);
+	}
+	for (const url of urls) {
+		const [page, fragment] = url.split("#");
+		if (fragment) assert.ok(ids(fileFor(page)).has(fragment), url);
+	}
+});
+
+test("search ranks page titles, headings, code and compiler messages", () => {
+	for (const [query, url] of [
+		[" INDEX   proofs ", "/docs/index-proofs/"],
+		["wync build", "/docs/compiler/#wync-build"],
+		["#[register_map]", "/docs/registers/#register-maps"],
+		["ProcessorSleep", "/docs/registers/#register-maps"],
+		["?", "/docs/options/#the-operator"],
+		["error: a type parameter is not implemented now", "/docs/status/#type-parameters"],
+	]) {
+		const [first] = search(sections, query);
+		assert.equal(first?.section.url, url, query);
+	}
+	assert.deepEqual(search(sections, "   "), []);
+	assert.deepEqual(search(sections, "wync no_such_command"), []);
+});
 
 test("each link inside the site goes to a page and a heading", () => {
 	const broken = [];

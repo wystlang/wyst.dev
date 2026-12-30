@@ -48,7 +48,11 @@ function head({ title, description, url, assets, stylesheets }) {
 	</head>`;
 }
 
-function header(url) {
+const searchIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+					<circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+				</svg>`;
+
+function header(url, assets) {
 	const current = (path) => {
 		if (url === path) return ' class="is-active" aria-current="page"';
 		if (path === "/docs/" && url?.startsWith(path) && url !== "/docs/status/") {
@@ -64,9 +68,25 @@ function header(url) {
 			<nav class="nav-links" aria-label="Primary">
 				<a href="/docs/"${current("/docs/")}>docs</a>
 				<a href="/docs/status/"${current("/docs/status/")}>compiler status</a>
+				<button class="search-open" type="button" aria-label="Search docs" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" hidden>
+					${searchIcon}<span>search docs</span><kbd>Ctrl K</kbd>
+				</button>
 			</nav>
 		</div>
-	</header>`;
+	</header>
+	<dialog class="search" aria-label="Search documentation" data-index="${assets["search-index.mjs"]}">
+		<div class="search-bar">
+			${searchIcon}
+			<input type="search" aria-label="Search docs" placeholder="Search docs" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="160" autofocus />
+			<button type="button" aria-label="Close search">Close</button>
+		</div>
+		<div class="search-start">
+			<p>Search titles, text, and code.</p>
+			<p>Try <button type="button">index proofs</button>, <button type="button">#[register_map]</button>, or <button type="button">wync build</button>.</p>
+		</div>
+		<p class="search-status" role="status"></p>
+		<ol class="search-results" aria-label="Search results"></ol>
+	</dialog>`;
 }
 
 function footer() {
@@ -91,9 +111,10 @@ function shell({ title, description, url, assets, bodyClass, body, scripts = [] 
 ${head({ title, description, url, assets, stylesheets })}
 	<body class="${bodyClass}">
 		<a class="skip" href="#main">Skip to content</a>
-${header(url)}
+${header(url, assets)}
 ${body}
 ${footer()}${scriptTags}
+		<script type="module" src="${assets["search.mjs"]}"></script>
 	</body>
 </html>
 `;
