@@ -775,6 +775,67 @@ masks.wyst:26:42 index masks.byte 0x4008008c cmp csel
 masks.wyst:30:24 index masks.slot 0x40080078 held
 ```
 
+## The word after `eret`
+
+The code of an `eret` line is `eret` and then `sb`, the speculation barrier.
+`eret` always leaves, so no path of the program gets to the `sb`. But a CPU
+also starts instructions before it knows that they run, and drops their
+results when they do not. The architecture lets it start the word after an
+`eret` in this way. Without the `sb`, that word is the code of another path or
+of another function. It starts with the registers that the block loaded for
+the lower exception level, and a load of it can use one of them as an address
+and leave a trace in a cache. For example, `enter` goes to EL0:
+
+```wyst
+#[naked]
+pub fn enter() -> never {
+  asm(entry in x0 = 0x4010_0000, state in x1 = 0) -> never {
+    msr elr_el1, x0
+    msr spsr_el1, x1
+    movz x0, #0
+    movz x1, #0
+    eret
+  }
+}
+```
+
+```text
+enter:  mov   x9, #0x40100000
+        mov   x10, #0x0
+        mov   x0, x9
+        mov   x1, x10
+        msr   ELR_EL1, x0
+        msr   SPSR_EL1, x1
+        mov   x0, #0x0
+        mov   x1, #0x0
+        eret
+        sb
+```
+
+`sb` ends such a path on each core with `FEAT_SB`, such as the Apple cores: no
+instruction after it runs until the CPU knows that the `sb` itself runs, which
+is never so here. On a core with no `FEAT_SB`, such as the Cortex-A76, the
+word is an undefined instruction, which also never runs.
+
+A `brk` does not end the path on each core: the architecture forbids a CPU to
+go on after it only from Armv9.4. In a measurement on the M1 Ultra, a load
+after a `brk` on a wrong path ran and left its line in the cache in each of
+4000 passes, on an E core and on a P core. After an `sb`, it ran in none.
+
+The compiler writes no such word after these ends of a path:
+
+- **`b` and `bl`:** a loop with no end ends in `b`, and a call of a function
+  that returns `never` is a `b` or a `bl`. Arm asks for no word after a branch
+  to a fixed address.
+- **`ret`:** the architecture lets a CPU start the word after it. The M1 Ultra
+  did not in the same measurement.
+- **`trap()`**, which is `brk`: a wrong path can go on after it, with the
+  values of the test that failed. So a `trap()` ends no wrong path.
+- **`svc`, `hvc`, and `smc`, or a wait such as `wfi`, at the end of an `asm`
+  block:** the code of the next statement comes after it, also when the
+  handler does not return, such as the `b` of `for {}`. A function that
+  returns `never` and has no such statement is an error.
+
 ## Linking
 
 The linker puts each function in its section, in this order: the entry,
