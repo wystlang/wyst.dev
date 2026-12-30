@@ -32,6 +32,7 @@ symbol __bss_end:   u64 = end(.bss)
 | `region r: readwrite at A size N` | Memory from `A` to `A + N`. A region is `readonly` or `readwrite`. |
 | `section s: k in r align N` | A section of kind `code`, `rodata`, `data`, or `bss` in region `r`. `N` is a power of two, and at least 4 for a `code` section. |
 | `section s: k in r after t align N` | The section starts at the end of the earlier section `t`, in the same region. |
+| `section s: code in r align N functions align M` | Each function of the section starts at a multiple of `M`. The line can also have `after t`. See [Function alignment](#function-alignment). |
 | `functions m in s` | Each function of each module whose path starts with `m.` goes in the `code` section `s`. See [Function sections](#function-sections). |
 | `symbol n: u64 = v` | A `u64` name that each function can read. `v` is an integer, `start(s)`, `end(s)`, or `@m.f`, the address of function `f` of module `m`. See [Function symbols](#function-symbols). |
 | `stack N` | Each stack of the build has `N` bytes. There is at most one `stack`. |
@@ -40,7 +41,7 @@ A line can name only a region or a section that an earlier line declares.
 Thus a region comes before its sections, and a section comes before each
 `after`, `functions` line, `start(s)`, or `end(s)` that names it.
 
-`A`, `N`, and an integer `v` are integers. Each of them can also be
+`A`, `N`, `M`, and an integer `v` are integers. Each of them can also be
 `m.name`, a `pub` integer constant of module `m` of the build. Thus the
 layout and the source use one value, such as the size of a page:
 
@@ -204,6 +205,71 @@ import drivers.serial.uart
 
 ```text
 check.layout:1:1: error: the entry `drivers.serial.uart.start` is in `.el0`
+```
+
+## Function alignment
+
+Without `functions align`, a function starts at the end of the function
+before it in its section. A change of one instruction then moves each
+function after it to another place in a line of the instruction cache, and
+the same code can take another time. With `functions align M`, each function
+of the section starts at a multiple of `M`:
+
+```layout check
+entry main._start at 0x4008_0000
+region ram: readwrite at 0x4008_0000 size 0x0001_0000
+section .text: code in ram align 64 functions align 64
+symbol __stack_top: u64 = 0x4009_0000
+```
+
+`run` then starts 64 bytes after `_start`, which has 16 bytes:
+
+```wyst
+#[naked]
+pub fn _start() -> never {
+  asm(top in x0 = __stack_top) {
+    add sp, x0, #0
+  }
+
+  run()
+}
+
+fn run() -> never {
+  for {}
+}
+```
+
+- `M` is a power of two from 4 to 4096, because the bytes between the
+  functions are in the image.
+- The section can hold functions: it is a `code` section other than
+  `.vectors` and `.vectors_el2`.
+- The words between two functions are 0, which is the instruction `udf #0`.
+  A CPU that runs one by a defect takes an exception.
+- No word comes after the last function, so `end(s)` is the end of its code.
+
+`M` gives the place of a function, and not that of a loop in it. A loop that
+goes across the border of a line does so in each build, until the code of
+its function changes.
+
+The alignment of the section must be at least `M`. With this layout:
+
+```layout check
+entry main._start at 0x4008_0000
+region ram: readwrite at 0x4008_0000 size 0x0001_0000
+section .text: code in ram align 32 functions align 64
+```
+
+the build fails at the line of the section:
+
+```wyst fails
+#[naked]
+pub fn _start() -> never {
+  for {}
+}
+```
+
+```text
+check.layout:3:1: error: section `.text` needs an alignment of at least 0x40
 ```
 
 ## Calls between sections
