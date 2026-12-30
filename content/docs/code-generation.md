@@ -66,7 +66,7 @@ fn init() {
 | `x0` to `x7` | Parameters. A [slice](/docs/addresses/#slices) parameter takes two registers, as its argument does: its address, and then its length. A [struct value](/docs/structs/#struct-values) takes one register for each field, in the order of the declaration, and a field that is a struct takes the registers of its own fields there. A [struct with no fields](/docs/structs/#structs-with-no-fields) takes no register, so the next parameter takes its register. |
 | `x0` | A value result or an address result. |
 | `x0` to `x7` | A struct result: `xk` is register k of the value, in the order of a struct parameter. |
-| `x0` to `x7` | An `Option` result: `x0` is 0 for `.None` and not 0 for `.Some`, 1 for `.Some(v)`, and the value of `.Some` is in `x1`, or from `x1` for a struct, a slice, or an enum with values. A `Result` result: `x0` is 0 for `.Err` and 1 for `.Ok`, and the value of `.Ok` is from `x1`, and that of `.Err` in `x1`, so `?` on a call returns `x0` and `x1` of the call with no move. `return .None` sets only `x0`. The result of an enum with values: `x0` is the tag, and `x1` is the value of the variant. A slice result: `x0` is the address, and `x1` is the length. |
+| `x0` to `x7` | An `Option` result: `x0` is 0 for `.None` and not 0 for `.Some`, 1 for `.Some(v)`, and the value of `.Some` is in `x1`, or from `x1` for a struct, a slice, or an enum with values. A `Result` result: `x0` is 0 for `.Err` and 1 for `.Ok`, and the value of `.Ok` is from `x1`, and that of `.Err` in `x1`, so `?` on a call returns `x0` and `x1` of the call with no move. `return .None` sets only `x0`. In a function with [masks](#masks), `return .None` also sets each register of the value to 0, and `?` on a call writes these zeros too, or gives the value of `.Err` its mask. The result of an enum with values: `x0` is the tag, and `x1` is the value of the variant. A slice result: `x0` is the address, and `x1` is the length. |
 | `x9` to `x17` | Expression values: `x9` at depth 0, `x10` at depth 1, and so on. An expression deeper than `x17` is an error. Also the homes that hold no value at a call. |
 | `x18` | Not used. |
 | `x19` to `x28` | Homes of locals, loop values, and values that wait while a call runs. A callee saves them, so a home there keeps its value at a call. |
@@ -695,9 +695,13 @@ EL0 selects values that come to the code at EL1. Thus each function outside
   slice. The mask gives the index when its test holds, and else 0, or with an
   `and` the index modulo the length.
 - **A mask at the value of a variant:** `v` of `.V(v)` of an enum with values,
-  and of `.Ok(v)` and `.Err(v)`. It gives 0 when the tag is another one.
+  and of `.Ok(v)` and `.Err(v)`. It gives 0 when the tag is another one. Two
+  names of one value are two locals for the checker, so a test of one proves
+  no index for the other.
 - **0 in the value of a `.None`:** a function that gives `.None` writes 0 in
-  each register of the value. So the test of an `Option` needs no mask.
+  each register of the value. So the test of an `Option` needs no mask. A `?`
+  that returns the `.None` of a call writes these zeros too. A `.None` that no
+  code reads, as in a `match` with only `_`, needs none.
 - **A mask at the offset of a loop** that copies or clears a large array.
 - **An `sb` after each `brk`:** `sb` is the speculation barrier, and it ends
   the path, as after [an `eret`](#the-word-after-eret).
@@ -805,6 +809,10 @@ puts 0 in `x1` also, and the load takes the address only when the tag is 1.
   0 when `bit` is 0, and `p` when `bit` is 1. The value of an `Option` that an
   `asm` block gives, and a value that `load` takes from memory that holds
   another type, have no mask.
+- The program must map no data at address 0 that the code at EL0 can choose,
+  because a mask gives that address.
+- The masks do not stop a load that gives the value from before an older store
+  to the same place, which is variant 4 of Spectre.
 - The compiler reads the words of each mask and of each `brk` again after it
   makes a function. The build stops when one of them is missing.
 
@@ -891,7 +899,10 @@ entry order, then the function
 of each [function symbol](/docs/layout-files/#function-symbols) of the
 layout in file order, then the other functions breadth first. Each
 function adds its new callees and the new functions that it takes with
-`@` to the end of the order, in the order of their first use. A function
+`@` to the end of the order, in the order of their first use. Each
+function starts at the end of the one before it, or with
+[`functions align`](/docs/layout-files/#function-alignment) at the next
+multiple of that alignment, with words of 0 between the two. A function
 that the entry, the vector tables, and the function symbols of the layout
 do not reach gets no code. `.rodata` holds only the strings and the
 constant tables whose address the code of the reached functions takes,
