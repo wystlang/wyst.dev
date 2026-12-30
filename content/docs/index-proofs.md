@@ -7,7 +7,7 @@ Each index of an array must be less than the length of the array. The
 compiler proves this at compile time. When it cannot prove an index, the
 build stops. There is no bounds check at run time. In a program without a
 vector table, and in the code of `.el0`, a proved index costs nothing. Other
-code has a short [mask](/docs/code-generation/#masks-of-indexes) at each
+code has a short [mask](/docs/code-generation/#masks) at each
 index, against a CPU that runs an access before it knows the comparison that
 proves it. Each index of a slice must be less than the length of the slice,
 and the start and the end of a slice must be in order and in the array or

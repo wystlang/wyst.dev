@@ -18,8 +18,8 @@ of the layout entry, the module of each
 and each module that they import. It writes one
 static AArch64 ELF executable. With `--raw`, it writes the
 [raw image](/docs/elf-output/#raw-image) of the same build in place of the
-ELF file. With `--indexes`, it also writes the list of the indexes that
-have a [mask](/docs/code-generation/#masks-of-indexes).
+ELF file. With `--indexes`, it also writes the list of the values that
+have a [mask](/docs/code-generation/#masks).
 [Layout files](/docs/layout-files/) gives the format of the layout file.
 
 ## Module paths

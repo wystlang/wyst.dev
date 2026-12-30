@@ -392,12 +392,12 @@ stack slots of the homes and then the
 [local arrays](/docs/constants-and-variables/#local-arrays), each in whole
 slots of 8 bytes. Arrays of blocks that do not overlap use the same slots.
 The statement of an array writes 0 in its slots, with `stp xzr, xzr` for
-each 16 bytes, or with a loop for an array that ends more than 512 bytes
-after `sp`. The address of an array is `sp` plus an offset, and a load or a
-store at a constant offset has `sp` as its base. A `sub` holds at
-most 4095, so a slot area larger than 4095 bytes is an error. The epilogue
-restores the pairs and ends with `ret`. Only a frame with a slot area
-first moves `sp` back to the last pair.
+each 16 bytes, or with the code of a `store` of `[]` for an array that ends
+more than 512 bytes after `sp`. The address of an array is `sp` plus an
+offset, and a load or a store at a constant offset has `sp` as its base. A
+`sub` holds at most 4095, so a slot area larger than 4095 bytes is an error.
+The epilogue restores the pairs and ends with `ret`. Only a frame with a slot
+area first moves `sp` back to the last pair.
 
 Two kinds of function save no registers:
 
@@ -524,8 +524,8 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | A field read | One `ubfx`. A field at bit 0 that fills its value adds no code: a field of 64 bits, `VALUE: u32 at 0..=31` in a `u32` register, or a field of N bits of a value that has no set bit above N. |
 | A field write | One `lsl` or `orr` for each field value that is not a constant. The fixed fields and the constant values make one constant. One `orr` adds it when it fits in the instruction. If it does not fit, the code of the constant and one `orr` add it. A write of only constants is one constant. |
 | `load`, `store` | One `ldrb`, `ldrh`, `ldr`, `strb`, `strh`, or `str`, which takes a part of its address, as [Addresses of loads and stores](#addresses-of-loads-and-stores) gives. A big-endian field adds one `rev16` or `rev`, except in a store of a constant, which the compiler reverses itself. At an [address constant](/docs/addresses/#address-constants), the compiler adds the offset to the constant. An index of an element whose size is not a power of two adds `mov` and `mul`. |
-| `store` at an array of `load` of an array or of `[]` | One `mov` of the size of the array, then, for each bit of the size modulo 8, a `sub` and one access of 1, 2, or 4 bytes, and then a loop of a `sub`, one access of 8 bytes, and a `cbnz`, for each word. The copy goes from the last byte to the first: `ldr` and `str` of each part with the offset in a register, or `str` of `xzr` for `[]`. No call. An array of elements with an alignment of less than 8 bytes, such as `[8]u8` or an array of a struct of two `u32`, can be at an address that is not a multiple of 8, so then its accesses are not aligned, which Normal memory permits, as for a field of a [`#[packed]` struct](/docs/structs/#packed-structs). Device memory takes an alignment fault for such an access, and with the MMU off, each data access is to Device memory. |
-| `store` of `{}` at a struct of more than 4096 bytes | The code of `[]` of an array. Each access of the loop has the size of the alignment of the struct, at most 8 bytes, so a `#[packed]` struct has one `strb` of `wzr` for each byte. An address that the compiler computes has the alignment of its value. |
+| `store` at an array of `load` of an array or of `[]` | `ldp` and `stp` for each 16 bytes, from the last byte to the first, and `ldr` and `str` for a rest of 8, 4, 2, and 1 bytes. `[]` has only the `stp` and `str` of `xzr`. An array of more than 256 bytes, or 512 for `[]`, has a loop that copies 64 bytes in each turn. No call. An array of elements with an alignment of less than 8 bytes, such as `[8]u8` or an array of a struct of two `u32`, can be at an address that is not a multiple of 8, so then its accesses are not aligned, which Normal memory permits, as for a field of a [`#[packed]` struct](/docs/structs/#packed-structs). Device memory takes an alignment fault for such an access, and with the MMU off, each data access is to Device memory. |
+| `store` of `{}` at a struct of more than 4096 bytes | The code of `[]` of an array, but no access has more bytes than the alignment of the struct, so a `#[packed]` struct has one `strb` of `wzr` for each byte. A struct with an alignment of 8 has `stp` for each 16 bytes. An address that the compiler computes has the alignment of its value. |
 | `xfer load(p)` of an `Option` of a linear type | The load of one word and the `str` of `xzr` over it. The proof that a `store` needs makes no code. |
 | `widen`, `bitcast` | No code. |
 | `truncate` | One `ubfx`. No code when the value has no set bit above the new width: `truncate` of `x >> 32` to a `u32` is only the `lsr`. No code for the value of a store, which writes only the low bytes of its register. |
@@ -547,7 +547,7 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | A string loop | Its cursor and its end are in homes. One `ldr` reads the length before the loop, and each pass reads its byte with one `ldrb`. The test is `cmp` and `b.lo`. |
 | A loop over elements | A range loop over an index with no name, from 0 to the length of the slice or the count of the array. The address, the index, and the end of a slice are in homes, and the count of an array is a constant end, as for a range loop. Each pass starts with the load of the element: one load at the address and the index, which the load shifts for an element of 2, 4, or 8 bytes. An address of an array that the code computes only from constants, constant tables, layout symbols, parameters, and `const` locals, with no division or remainder, which takes many cycles, has no home: each pass computes it, as for `load(@a[i])`. Each other address of an array goes to a home one time, before the first pass. |
 | `const x = f() else { trap() }` | The call, then `cbnz x0`. `else { break }` and `else { continue }` are one `cbz x0` to the target of the jump. |
-| `trap()` | `brk #0`. |
+| `trap()` | `brk #0`, and in a function with [masks](#masks) also the `sb` after it. |
 | A string, a function address, or a section symbol | `adrp` and `add`. A `string` value is the address of the `u64` length of the string, which its bytes follow, so it is one register. `len(s)` is one `ldr` from the value of `s`, and `@s[i]` adds `i + 8` to it. A slice of a string takes two registers: `@s[x ..< y]` is the value of `s` plus `x + 8`, and `y - x`. `.rodata` keeps one copy of equal string literals. `len` of a literal is a constant, with no `ldr`, and `@"text"[x ..]` is the address of the literal plus 8, then plus `x`, and the constant 4 less `x`. |
 | A module variable | `adrp` and one load or store. A variable of an `Option` other than an `Option` of an address is two words, the tag and the value: a read loads the tag where the code tests it and the value where the code reads it, `.Some(v)` stores the value and then 1 in the tag, and `.None` stores 0 in each. |
 | `v += x`, `v -= x` | `adrp` and one load, `add` or `sub` (and a `ubfx` for a type below 64 bits, when the result can have a set bit above the type), then `adrp` and one store. |
@@ -677,26 +677,40 @@ The field `question` is at offset 96, so the first store has the offset
 97. The second store uses the `add` of the first. `table` stays in `x0`
 and `i` in `x1`, so the load of `element` is `ldr x0, [x0, x1, lsl #3]`.
 
-## Masks of indexes
+## Masks
 
 A CPU predicts a branch and runs code before it knows the condition. On a
-path that it predicted wrong, the comparison that proves an index does not
-hold. A load there can read each byte of the address space and leave a trace
-in a cache, which other code can measure. This is variant 1 of Spectre.
+path that it predicted wrong, the test before a value does not hold. So an
+index can be any number, and the value of a `.Some` can be what an earlier
+use left in its register. A load there can read each byte of the address
+space and leave a trace in a cache, which other code can measure. This is
+variant 1 of Spectre.
 
 In a program with a [vector table](/docs/boot-and-exceptions/), the code at
 EL0 selects values that come to the code at EL1. Thus each function outside
-`.el0` has a mask at each index: of an array, a slice, a `string`, an array
-of devices, and a bank of registers, and at the start and the length of a
-slice. The mask gives the index when its test holds, and else 0, or with an
-`and` the index modulo the length. The [proof](/docs/index-proofs/) stays
-necessary, so only a path that the CPU predicted wrong gives another index.
+`.el0` has these:
+
+- **A mask at each index:** of an array, a slice, a `string`, an array of
+  devices, and a bank of registers, and at the start and the length of a
+  slice. The mask gives the index when its test holds, and else 0, or with an
+  `and` the index modulo the length.
+- **A mask at the value of a variant:** `v` of `.V(v)` of an enum with values,
+  and of `.Ok(v)` and `.Err(v)`. It gives 0 when the tag is another one.
+- **0 in the value of a `.None`:** a function that gives `.None` writes 0 in
+  each register of the value. So the test of an `Option` needs no mask.
+- **A mask at the offset of a loop** that copies or clears a large array.
+- **An `sb` after each `brk`:** `sb` is the speculation barrier, and it ends
+  the path, as after [an `eret`](#the-word-after-eret).
+
+The [proof](/docs/index-proofs/) stays necessary, so only a path that the CPU
+predicted wrong gives another value.
 
 | Test | Mask |
 | --- | --- |
 | `i < n`, with a constant power of two `n` | One `and` with `n - 1`. |
 | `i < n` | `cmp i, n`, and `csel`, which gives `i` or 0. |
 | The slice has `n` elements, for an address of a constant number of elements | `cmp` of the length and `n`, and `csel`, which gives the address or 0. |
+| The tag is that of the variant | `cmp` of the tag and its number, and `csel`, which gives the value or 0. |
 | The word before already holds the index below a constant `n`: an `and`, a shift, or a load of 1, 2, or 4 bytes | No code. |
 | A second access with the same index, while its register does not change | No code. |
 
@@ -733,12 +747,24 @@ pub fn slot(words: @[16]u64, i: u64) -> u64 {
   return load(@words[i & 15])
 }
 
+pub enum Source: u8 {
+  Number(u64) = 0
+  Word(@u64) = 1
+}
+
+pub fn read(source: Source) -> Option<u64> {
+  return match source {
+    .Number(_) { .None }
+    .Word(p) { .Some(load(p)) }
+  }
+}
+
 fn stop() -> never {
   trap()
 }
 ```
 
-The loads of the three functions are:
+The loads of the first three functions, and the code of `read`, are:
 
 ```text
 word:  and   x9, x1, #0xf
@@ -750,29 +776,49 @@ byte:  cmp   x2, x1
 
 slot:  and   x9, x1, #0xf
        ldr   x0, [x0, x9, lsl #3]
+
+read:
+400800e4: b40000a0  cbz   x0, 0x400800f8
+400800e8: f100041f  cmp   x0, #0x1
+400800ec: 540000c0  b.eq  0x40080104
+400800f0: d4200000  brk   #0
+400800f4: d50330ff  sb
+400800f8: d2800000  mov   x0, #0x0
+400800fc: d2800001  mov   x1, #0x0
+40080100: 14000005  b     0x40080114
+40080104: f100041f  cmp   x0, #0x1
+40080108: 9a9f002b  csel  x11, x1, xzr, eq
+4008010c: f9400161  ldr   x1, [x11]
+40080110: d2800020  mov   x0, #0x1
+40080114: d65f03c0  ret
 ```
 
-The `and` of `slot` is the one of its source, `i & 15`.
+The `and` of `slot` is the one of its source, `i & 15`. In `read`, the `.None`
+puts 0 in `x1` also, and the load takes the address only when the tag is 1.
 
 - The code has no `csdb`. The architecture lets a CPU predict the result of
   a `csel` or the value of a load, and only a `csdb` after the mask stops
   that. A measurement on the M1 Ultra found no such prediction. That is no
   promise of the architecture.
-- The mask is only for an index. On a wrong path, the CPU can still take the
-  value of `.Some(v)` when the tag is `.None`, or run past a test that is
-  not of an index.
-- The compiler reads the words of each mask again after it makes a function.
-  The build stops when an index has no mask.
+- On a wrong path, the CPU can still run past another test, such as the test
+  of a right. The source can put such a test in the address: `p & (0 - bit)` is
+  0 when `bit` is 0, and `p` when `bit` is 1. The value of an `Option` that an
+  `asm` block gives, and a value that `load` takes from memory that holds
+  another type, have no mask.
+- The compiler reads the words of each mask and of each `brk` again after it
+  makes a function. The build stops when one of them is missing.
 
-`wync build --indexes masks.txt` writes one line for each index: its place,
-what it is, its function, and the address and the words of its mask. `held`
-is a word before the mask that holds the index, `same` is the index of an
-earlier mask, and `sum` is a sum with one:
+`wync build --indexes masks.txt` writes one line for each value with a mask:
+its place, what it is, its function, and the address and the words of its mask.
+`held` is a word before the mask that holds the index, `same` is the index of
+an earlier mask, and `sum` is a sum with one:
 
 ```text
-masks.wyst:22:34 index masks.word 0x40080064 and
-masks.wyst:26:42 index masks.byte 0x4008008c cmp csel
-masks.wyst:30:24 index masks.slot 0x40080078 held
+masks.wyst:22:34 index masks.word 0x400800a4 and
+masks.wyst:26:42 index masks.byte 0x400800c0 cmp csel
+masks.wyst:30:24 index masks.slot 0x400800d8 held
+masks.wyst:40:18 none masks.read 0x400800f8 mov
+masks.wyst:41:11 value masks.read 0x40080104 cmp csel
 ```
 
 ## The word after `eret`
@@ -829,8 +875,9 @@ The compiler writes no such word after these ends of a path:
   to a fixed address.
 - **`ret`:** the architecture lets a CPU start the word after it. The M1 Ultra
   did not in the same measurement.
-- **`trap()`**, which is `brk`: a wrong path can go on after it, with the
-  values of the test that failed. So a `trap()` ends no wrong path.
+- **`trap()`** in a function with no [masks](#masks), which is only `brk`: a
+  wrong path can go on after it, with the values of the test that failed. In a
+  function with masks, `trap()` has its `sb`.
 - **`svc`, `hvc`, and `smc`, or a wait such as `wfi`, at the end of an `asm`
   block:** the code of the next statement comes after it, also when the
   handler does not return, such as the `b` of `for {}`. A function that
