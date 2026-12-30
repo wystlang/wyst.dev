@@ -54,10 +54,10 @@ of SHA-256 (`FEAT_AES`, `FEAT_PMULL`, and `FEAT_SHA256`), the lines of
 CRC-32 (`FEAT_CRC32`), the atomic instructions (`FEAT_LSE`) and the VHE
 registers (`FEAT_VHE`) of the Cortex-A76, the GICv3 CPU interface
 (`FEAT_GICv3`), and the PMUv3 (`FEAT_PMUv3`). It also takes the line `pacga`
-and the key registers of pointer authentication (`FEAT_PAuth`) of the Apple
-cores. An instruction or a system
-register that needs a higher exception level or another feature is an
-error. An inline function has the section of its module, as a line
+and the key registers of pointer authentication (`FEAT_PAuth`), and the bit
+PSTATE.DIT (`FEAT_DIT`), of the Apple cores. An instruction, a system
+register, or a PSTATE field that needs a higher exception level or another
+feature is an error. An inline function has the section of its module, as a line
 `functions m in s` of the layout gives, so the compiler checks it at EL0
 when the line puts its module in `.el0`, as
 [Function sections](/docs/layout-files/#function-sections) gives. A
@@ -100,6 +100,22 @@ Apple core can use the line:
 fn sign(data: u64, modifier: u64) -> u64 {
   return asm(data, modifier) -> tag {
     pacga tag, data, modifier
+  }
+}
+```
+
+`msr dit, #1` sets PSTATE.DIT, and `msr dit, #0` clears it. The CPU takes bit 0
+of the number. `mrs value.x, dit` and `msr dit, value.x` read and write the bit
+as bit 24 of a register. Code at each exception level, also in `.el0`, can
+have these lines. While the bit is 1, the time of many instructions, which the
+Arm manual lists, does not depend on their data. The Cortex-A76 does not have
+the feature, so only code for an Apple core can use the lines:
+
+```wyst
+fn constant_time() -> u64 {
+  return asm -> before {
+    mrs before.x, dit
+    msr dit, #1
   }
 }
 ```
@@ -437,6 +453,11 @@ The value must fit the field, as a literal must. A local is not a constant.
 Use `for i in a ..< b` inside an `asm` block to repeat instructions
 without a branch. Both bounds must be constants of type `u64`. The
 compiler gives `i` each value from `a` up to but excluding `b`, in order.
+If `a >= b`, the group gives no lines. Thus a constant of the target, 0 or 1,
+as the end of a group gives lines that only one target has. An `if` around
+the block differs: the compiler keeps each branch of the source, also one on
+a constant, and its test changes a register.
+
 For example, this function loads the first word and then adds the words
 at byte offsets 8, 16 and 24.
 
@@ -816,6 +837,11 @@ fn resume() -> never {
   }
 }
 ```
+
+The compiler writes one word after the `eret`, `sb`, which stops a CPU that
+goes on there on a wrong path, as [Code
+generation](/docs/code-generation/#the-word-after-eret) gives. It is the one
+word that the compiler adds to the lines of a block.
 
 ## Physical registers
 

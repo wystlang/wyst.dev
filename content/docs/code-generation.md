@@ -677,6 +677,165 @@ The field `question` is at offset 96, so the first store has the offset
 97. The second store uses the `add` of the first. `table` stays in `x0`
 and `i` in `x1`, so the load of `element` is `ldr x0, [x0, x1, lsl #3]`.
 
+## Masks of indexes
+
+A CPU predicts a branch and runs code before it knows the condition. On a
+path that it predicted wrong, the comparison that proves an index does not
+hold. A load there can read each byte of the address space and leave a trace
+in a cache, which other code can measure. This is variant 1 of Spectre.
+
+In a program with a [vector table](/docs/boot-and-exceptions/), the code at
+EL0 selects values that come to the code at EL1. Thus each function outside
+`.el0` has a mask at each index: of an array, a slice, a `string`, an array
+of devices, and a bank of registers, and at the start and the length of a
+slice. The mask gives the index when its test holds, and else 0, or with an
+`and` the index modulo the length. The [proof](/docs/index-proofs/) stays
+necessary, so only a path that the CPU predicted wrong gives another index.
+
+| Test | Mask |
+| --- | --- |
+| `i < n`, with a constant power of two `n` | One `and` with `n - 1`. |
+| `i < n` | `cmp i, n`, and `csel`, which gives `i` or 0. |
+| The slice has `n` elements, for an address of a constant number of elements | `cmp` of the length and `n`, and `csel`, which gives the address or 0. |
+| The word before already holds the index below a constant `n`: an `and`, a shift, or a load of 1, 2, or 4 bytes | No code. |
+| A second access with the same index, while its register does not change | No code. |
+
+```wyst
+#[vector_table]
+const vectors = {
+  current_sp0_sync = stop
+  current_sp0_irq = stop
+  current_sp0_fiq = stop
+  current_sp0_serror = stop
+  current_spx_sync = stop
+  current_spx_irq = stop
+  current_spx_fiq = stop
+  current_spx_serror = stop
+  lower_aarch64_sync = stop
+  lower_aarch64_irq = stop
+  lower_aarch64_fiq = stop
+  lower_aarch64_serror = stop
+  lower_aarch32_sync = stop
+  lower_aarch32_irq = stop
+  lower_aarch32_fiq = stop
+  lower_aarch32_serror = stop
+}
+
+pub fn word(words: @[16]u64, i: u64) -> u64 {
+  return if i < 16 { load(@words[i]) } else { 0 }
+}
+
+pub fn byte(bytes: @[]u8, i: u64) -> u8 {
+  return if i < len(bytes) { load(@bytes[i]) } else { 0 }
+}
+
+pub fn slot(words: @[16]u64, i: u64) -> u64 {
+  return load(@words[i & 15])
+}
+
+fn stop() -> never {
+  trap()
+}
+```
+
+The loads of the three functions are:
+
+```text
+word:  and   x9, x1, #0xf
+       ldr   x0, [x0, x9, lsl #3]
+
+byte:  cmp   x2, x1
+       csel  x9, x2, xzr, lo
+       ldrb  w0, [x0, x9]
+
+slot:  and   x9, x1, #0xf
+       ldr   x0, [x0, x9, lsl #3]
+```
+
+The `and` of `slot` is the one of its source, `i & 15`.
+
+- The code has no `csdb`. The architecture lets a CPU predict the result of
+  a `csel` or the value of a load, and only a `csdb` after the mask stops
+  that. A measurement on the M1 Ultra found no such prediction. That is no
+  promise of the architecture.
+- The mask is only for an index. On a wrong path, the CPU can still take the
+  value of `.Some(v)` when the tag is `.None`, or run past a test that is
+  not of an index.
+- The compiler reads the words of each mask again after it makes a function.
+  The build stops when an index has no mask.
+
+`wync build --indexes masks.txt` writes one line for each index: its place,
+what it is, its function, and the address and the words of its mask. `held`
+is a word before the mask that holds the index, `same` is the index of an
+earlier mask, and `sum` is a sum with one:
+
+```text
+masks.wyst:22:34 index masks.word 0x40080064 and
+masks.wyst:26:42 index masks.byte 0x4008008c cmp csel
+masks.wyst:30:24 index masks.slot 0x40080078 held
+```
+
+## The word after `eret`
+
+The code of an `eret` line is `eret` and then `sb`, the speculation barrier.
+`eret` always leaves, so no path of the program gets to the `sb`. But a CPU
+also starts instructions before it knows that they run, and drops their
+results when they do not. The architecture lets it start the word after an
+`eret` in this way. Without the `sb`, that word is the code of another path or
+of another function. It starts with the registers that the block loaded for
+the lower exception level, and a load of it can use one of them as an address
+and leave a trace in a cache. For example, `enter` goes to EL0:
+
+```wyst
+#[naked]
+pub fn enter() -> never {
+  asm(entry in x0 = 0x4010_0000, state in x1 = 0) -> never {
+    msr elr_el1, x0
+    msr spsr_el1, x1
+    movz x0, #0
+    movz x1, #0
+    eret
+  }
+}
+```
+
+```text
+enter:  mov   x9, #0x40100000
+        mov   x10, #0x0
+        mov   x0, x9
+        mov   x1, x10
+        msr   ELR_EL1, x0
+        msr   SPSR_EL1, x1
+        mov   x0, #0x0
+        mov   x1, #0x0
+        eret
+        sb
+```
+
+`sb` ends such a path on each core with `FEAT_SB`, such as the Apple cores: no
+instruction after it runs until the CPU knows that the `sb` itself runs, which
+is never so here. On a core with no `FEAT_SB`, such as the Cortex-A76, the
+word is an undefined instruction, which also never runs.
+
+A `brk` does not end the path on each core: the architecture forbids a CPU to
+go on after it only from Armv9.4. In a measurement on the M1 Ultra, a load
+after a `brk` on a wrong path ran and left its line in the cache in each of
+4000 passes, on an E core and on a P core. After an `sb`, it ran in none.
+
+The compiler writes no such word after these ends of a path:
+
+- **`b` and `bl`:** a loop with no end ends in `b`, and a call of a function
+  that returns `never` is a `b` or a `bl`. Arm asks for no word after a branch
+  to a fixed address.
+- **`ret`:** the architecture lets a CPU start the word after it. The M1 Ultra
+  did not in the same measurement.
+- **`trap()`**, which is `brk`: a wrong path can go on after it, with the
+  values of the test that failed. So a `trap()` ends no wrong path.
+- **`svc`, `hvc`, and `smc`, or a wait such as `wfi`, at the end of an `asm`
+  block:** the code of the next statement comes after it, also when the
+  handler does not return, such as the `b` of `for {}`. A function that
+  returns `never` and has no such statement is an error.
+
 ## Linking
 
 The linker puts each function in its section, in this order: the entry,

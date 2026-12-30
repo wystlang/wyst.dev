@@ -25,30 +25,30 @@ export function homeBody(highlight) {
 					<img class="hero-wordmark" src="/assets/wordmark-accent.svg" width="87" height="48" alt="Wyst" />
 				</h1>
 				<div class="project-introduction">
-					<p class="project-lede">Wyst is an experimental ARM64 language and compiler exploring whether low-level code can remain readable without hiding machine behavior or cost.</p>
+					<p class="project-lede">Wyst is a systems language for ARM64 kernels, boot code, and device drivers.</p>
 					<div class="notebook-intro">
-						<p>Wyst has 20 keywords. Registers, devices, and assembly are declarations that the compiler checks, and the compiler proves each array index before the program runs. It writes AArch64 machine code directly, with no LLVM.</p>
-						<p>I make the language and compiler decisions. Coding agents write the implementation. Checks examine the result: compiler test fixtures, a fuzz gate, and the QEMU boot of a new kernel, built two times and compared byte for byte. The kernel is the only user of Wyst, and a feature enters the language only when the kernel needs it.</p>
-						<p>My day job is building web interfaces. Wyst is where I pursue my interest in low-level programming and put my CS degree to use.</p>
-						<p><a href="/docs/">Read the documentation</a> or start with <a href="/docs/hello-world/">Hello, world!</a></p>
+						<p>Declare a device register as read-only. The compiler rejects writes to it. Each read becomes one load instruction.</p>
+						<p>Wyst checks your assembly and proves that each array index is in bounds before the program runs.</p>
+						<p><a href="/docs/overview/">Explore Wyst</a> · <a href="/docs/code-generation/#an-example">See the machine code</a></p>
+						<p>Vale is an operating system written in Wyst, from the kernel and drivers to the network stack and web engine.</p>
+						<p>Wyst is experimental. <a href="/docs/status/#availability">The wync compiler is private.</a></p>
 					</div>
 				</div>
 				<p class="project-meta">
-					<span>ARM64 only</span>
-					<span>unversioned</span>
-					<span>Rust bootstrap compiler</span>
+					<span>Direct AArch64 code generation</span>
 					<span>no LLVM</span>
-					<span>QEMU virt</span>
+					<span>ELF or raw image</span>
 				</p>
 			</section>
 			<section class="notebook-section" aria-labelledby="example-title">
 				<h2 id="example-title" class="visually-hidden">A Wyst example</h2>
 				<figure class="artifact source-artifact">
 					<div class="artifact-bar">
-						<span>${EXAMPLE.file} · complete program</span>
 						<div class="artifact-actions">
-							<button class="artifact-copy" type="button" aria-label="Copy the code" aria-controls="example-source" aria-describedby="example-copy-status" data-copy-target="example-source">copy</button>
+							<a href="/docs/hello-world/">${EXAMPLE.file}</a>
+							<button class="artifact-copy" type="button" aria-label="Copy ${EXAMPLE.file}" aria-controls="example-source" aria-describedby="example-copy-status" data-copy-target="example-source">copy</button>
 						</div>
+						<a href="/docs/hello-world/#the-layout">${EXAMPLE.layout}</a>
 						<span id="example-copy-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></span>
 					</div>
 					<div class="source-viewport">
@@ -59,7 +59,7 @@ export function homeBody(highlight) {
 						<span>qemu / virt</span>
 						<pre aria-label="QEMU output"><code>Hello, World!</code></pre>
 					</div>
-					<figcaption class="visually-hidden">A complete Wyst program and its output on QEMU.</figcaption>
+					<figcaption class="visually-hidden">Hello, world! in Wyst and its output on QEMU.</figcaption>
 				</figure>
 			</section>
 		</main>`;
