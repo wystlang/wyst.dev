@@ -463,7 +463,7 @@ html:has(.search[open]) {
 	padding-left: var(--pad);
 	padding-right: var(--pad);
 	grid-template-columns: minmax(300px, 34rem) max-content;
-	gap: clamp(40px, 6vw, 96px);
+	column-gap: clamp(40px, 6vw, 96px);
 	align-items: start;
 	justify-content: center;
 }
@@ -522,6 +522,51 @@ html:has(.search[open]) {
 .notebook-section {
 	min-width: 0;
 	padding: clamp(36px, 5vh, 56px) 0 clamp(72px, 11vh, 128px);
+}
+
+.vale-showcase {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: start;
+	row-gap: var(--space-lg);
+	padding-block: clamp(32px, 5vw, 80px);
+	border-top: 1px solid var(--line-solid);
+}
+
+.vale-showcase h2 {
+	color: var(--accent);
+	font-size: clamp(44px, 5vw, 72px);
+	line-height: 1;
+	letter-spacing: -0.04em;
+}
+
+.vale-showcase .project-lede {
+	margin-top: var(--space-md);
+}
+
+.vale-gallery {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	min-width: 0;
+	contain: inline-size;
+}
+
+.vale-gallery img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.vale-gallery figcaption {
+	padding: var(--space-md);
+	color: var(--copy-muted);
+	font-size: var(--text-md);
+}
+
+.vale-gallery a {
+	white-space: nowrap;
 }
 
 .source-artifact {
@@ -987,6 +1032,13 @@ footer.site {
 		max-width: 100%;
 		padding-top: 0;
 		justify-self: center;
+	}
+
+	.vale-showcase {
+		width: 100%;
+		max-width: 42rem;
+		justify-self: center;
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 

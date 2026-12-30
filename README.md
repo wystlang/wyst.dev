@@ -111,6 +111,17 @@ npm run check:examples -- ../wyst/wync/target/debug/wync --update-home
 Run the check after each compiler change that affects the language. CI does
 not run it, because the compiler repository is private.
 
+## Vale screenshots
+
+The homepage shows reference screens from the Vale checks on QEMU.
+Convert each file from `kernel/check/` to PNG at its original size.
+
+| Source | Site asset |
+| --- | --- |
+| `reading/expected-links-column.ppm` | `assets/vale-columns.png` |
+| `shell/expected-grid-dark.ppm` | `assets/vale-launcher.png` |
+| `shell/expected-stopped-key.ppm` | `assets/vale-recovery.png` |
+
 ## Deployment
 
 A change reaches `main` through a pull request, which is squash-merged

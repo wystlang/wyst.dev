@@ -134,6 +134,34 @@ function examplePanel(example, index, output, highlight) {
 					</figure>`;
 }
 
+const VALE_SCREENS = [
+	{
+		id: "columns", title: "Columns",
+		alt: "A list of links on the left and the selected page in the next column.",
+		caption: "Middle-click a link to open it in a new column. The original page stays in place.",
+	},
+	{
+		id: "launcher", title: "Launcher",
+		alt: "The launcher in the dark theme, with an address field and three test sites.",
+		caption: "Select + to open the launcher. Enter an address or choose a site from the list.",
+	},
+	{
+		id: "recovery", title: "Recovery",
+		alt: "The second column shows a Reload button. The first page is still visible.",
+		caption: "When a page stops, select Reload to start a new viewer for that column. The other columns stay open.",
+	},
+];
+
+function valeScreen({ id, title, alt, caption }, index) {
+	const image = `/assets/vale-${id}.png`;
+	return `<input class="example-choice visually-hidden" type="radio" name="vale" id="show-${id}" aria-controls="vale-${id}"${index === 0 ? " checked" : ""} />
+					<label for="show-${id}">${title}</label>
+					<figure class="example-panel" id="vale-${id}">
+						<img src="${image}" width="1280" height="800" loading="lazy" alt="${escapeHtml(alt)}" />
+						<figcaption>${escapeHtml(caption)} <a href="${image}">View full size</a></figcaption>
+					</figure>`;
+}
+
 export function homeBody(highlight) {
 	const output = JSON.parse(exampleSource("output.json"));
 	return `		<main id="main" class="home-split">
@@ -147,7 +175,7 @@ export function homeBody(highlight) {
 						<p>Declare a device register as read-only. The compiler rejects writes to it. Each read becomes one load instruction.</p>
 						<p>Wyst checks your assembly and proves that each array index is in bounds before the program runs.</p>
 						<p><a href="/docs/tour/">Ten-minute tour</a> · <a href="/docs/code-generation/#an-example">Machine code</a></p>
-						<p>Vale is an operating system written in Wyst, from the kernel and drivers to the network stack and web engine.</p>
+						<p><a href="#vale">Explore Vale</a>, a personal operating system written in Wyst.</p>
 						<p>Wyst is experimental. <a href="/docs/status/#availability">The wync compiler is private.</a></p>
 					</div>
 				</div>
@@ -162,6 +190,22 @@ export function homeBody(highlight) {
 				<fieldset class="artifact source-artifact">
 					<legend class="visually-hidden">Choose a code example</legend>
 					${EXAMPLES.map((example, i) => examplePanel(example, i, output[example.file], highlight)).join("\n\t\t\t\t\t")}
+				</fieldset>
+			</section>
+			<section class="vale-showcase" id="vale" aria-labelledby="vale-title">
+				<div>
+					<h2 id="vale-title">Vale</h2>
+					<p class="project-lede">The browser is the shell.</p>
+					<div class="notebook-intro">
+						<p>Each page opens in a column. Resize columns to read pages side by side, or scroll across the strip to see more.</p>
+						<p>The kernel, drivers, network stack, and web engine are written in Wyst. Each page runs in its own domain with its own address space.</p>
+						<p>Vale runs on a Mac Studio with the M1 Ultra and on QEMU. The screenshots come from the QEMU tests.</p>
+						<p><a href="/docs/vale/">How Vale uses Wyst</a></p>
+					</div>
+				</div>
+				<fieldset class="artifact vale-gallery">
+					<legend class="visually-hidden">Vale screenshots from QEMU tests</legend>
+					${VALE_SCREENS.map(valeScreen).join("\n\t\t\t\t\t")}
 				</fieldset>
 			</section>
 		</main>`;

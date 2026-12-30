@@ -18,7 +18,7 @@ contains the site, documentation, and examples.
 
 `wync build` writes an [AArch64 ELF executable](/docs/elf-output/).
 With `--raw`, it writes a [raw image](/docs/elf-output/#raw-image).
-Vale, an operating system written in Wyst, runs on QEMU `virt` and on
+[Vale](/docs/vale/), an operating system written in Wyst, runs on QEMU `virt` and on
 a Mac Studio with the M1 Ultra.
 
 ## Feature support

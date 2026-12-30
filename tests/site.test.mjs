@@ -46,7 +46,7 @@ after(() => fs.rmSync(outputDir, { recursive: true, force: true }));
 test("each homepage choice shows and copies its own Wyst source", () => {
 	const html = fs.readFileSync(fileFor("/"), "utf8");
 	const choices = [...html.matchAll(/<input [^>]*name="example"[^>]*>/g)].map(([tag]) => tag);
-	const panels = [...html.matchAll(/<figure [^>]*>[\s\S]*?<\/figure>/g)].map(([panel]) => panel);
+	const panels = [...html.matchAll(/<figure [^>]*id="panel-[^>]*>[\s\S]*?<\/figure>/g)].map(([panel]) => panel);
 	assert.equal(choices.length, EXAMPLES.length);
 	assert.equal(panels.length, EXAMPLES.length);
 	assert.deepEqual(choices.filter((tag) => tag.includes(" checked")), [choices[0]]);
@@ -90,6 +90,21 @@ test("each compiler view copies the saved instructions or the exact error", () =
 	}
 });
 
+test("each Vale choice shows the matching full-size screenshot", () => {
+	const html = fs.readFileSync(fileFor("/"), "utf8");
+	const choices = [...html.matchAll(/<input [^>]*name="vale"[^>]*>/g)].map(([tag]) => tag);
+	assert.equal(choices.length, 3);
+	assert.deepEqual(choices.filter((tag) => tag.includes(" checked")), [choices[0]]);
+	for (const [i, id] of ["columns", "launcher", "recovery"].entries()) {
+		assert.ok(choices[i].includes(`aria-controls="vale-${id}"`));
+		const panel = html.split(`id="vale-${id}"`)[1].split("</figure>")[0];
+		const image = `/assets/vale-${id}.png`;
+		assert.ok(panel.includes(`src="${image}"`));
+		assert.ok(panel.includes(`href="${image}"`));
+		assert.match(panel, /alt="[^"]+"/);
+	}
+});
+
 test("search covers all documentation pages and links to their headings", () => {
 	const urls = new Set(sections.map((section) => section.url));
 	assert.equal(urls.size, sections.length);
@@ -105,6 +120,7 @@ test("search covers all documentation pages and links to their headings", () => 
 test("search ranks page titles, headings, code and compiler messages", () => {
 	for (const [query, url] of [
 		["language tour", "/docs/tour/"],
+		["Vale", "/docs/vale/"],
 		[" INDEX   proofs ", "/docs/index-proofs/"],
 		["wync build", "/docs/compiler/#wync-build"],
 		["#[register_map]", "/docs/registers/#register-maps"],
