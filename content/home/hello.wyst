@@ -2,8 +2,8 @@
 // "Hello, World!" to the PL011 UART and stops QEMU.
 import runtime.semihost
 
-// The registers of the PL011 UART. Each register has an access kind, a
-// size, a byte offset, and named bit fields.
+// Each PL011 register has an access kind, a size, a byte offset,
+// and named bit fields.
 #[register_map]
 struct Pl011 {
   DR:    readwrite u32 at 0x00 { DATA: u8 at 0..=7 }
@@ -11,15 +11,19 @@ struct Pl011 {
   IBRD:  readwrite u32 at 0x24 { DIVINT: u16 at 0..=15 }
   FBRD:  readwrite u32 at 0x28 { DIVFRAC: u6 at 0..=5 }
   LCR_H: readwrite u32 at 0x2c { FEN: bool at 4, WLEN: u2 at 5..=6 }
-  CR:    readwrite u32 at 0x30 { UARTEN: bool at 0, TXE: bool at 8, RXE: bool at 9 }
+  CR:    readwrite u32 at 0x30 {
+    UARTEN: bool at 0
+    TXE:    bool at 8
+    RXE:    bool at 9
+  }
 }
 
 // QEMU puts the UART at this physical address.
 #[mmio(0x0900_0000)]
 const uart: Pl011
 
-// The CPU starts here with no stack. A naked function has no prologue,
-// so it can set the stack pointer before its first call.
+// The CPU starts here with no stack. A naked function has no
+// prologue, so it can set the stack pointer before its first call.
 #[naked]
 pub fn _start() -> never {
   asm(top in x0 = __stack_top) {
@@ -40,7 +44,7 @@ fn main() -> never {
   semihost.test_exit(0)
 }
 
-// Each `write` is one store to the device, and each `read` is one load.
+// Each register write is one store. Each read is one load.
 fn init() {
   uart.CR.write(UARTEN = false, TXE = false, RXE = false)
   for uart.FR.read().BUSY {}

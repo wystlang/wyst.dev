@@ -1,0 +1,8 @@
+// Reverse the four bytes of a 32-bit word.
+// The .w operands select the 32-bit form of rev.
+pub fn swap(word: u32) -> u32 {
+  const reversed = asm(word) -> out {
+    rev out.w, word.w
+  }
+  return truncate(reversed)
+}

@@ -525,8 +525,49 @@ html:has(.search[open]) {
 }
 
 .source-artifact {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	min-width: 0;
 	width: 42rem;
 	max-width: 100%;
+}
+
+.example-choice + label {
+	display: grid;
+	place-items: center;
+	min-height: 48px;
+	border-bottom: 1px solid var(--line-solid);
+	background: var(--bg);
+	color: var(--muted);
+	font: var(--text-sm) var(--mono);
+	cursor: pointer;
+}
+
+.example-choice + label:hover,
+.example-choice:checked + label {
+	background: var(--bg-code-2);
+	color: var(--text);
+}
+
+.example-choice:checked + label {
+	border-bottom: 2px solid var(--accent);
+}
+
+.example-choice:focus-visible + label {
+	outline: 2px solid var(--accent);
+	outline-offset: -4px;
+}
+
+.example-panel {
+	display: none;
+	order: 1;
+	grid-column: 1 / -1;
+	min-width: 0;
+}
+
+.example-choice:checked + label + .example-panel {
+	display: block;
 }
 
 @media (min-width: 1281px) {
@@ -541,13 +582,13 @@ html:has(.search[open]) {
 }
 
 .source-viewport {
-	--source-scroll-cue-opacity: 1;
+	--source-scroll-cue-opacity: 0;
 
 	position: relative;
 }
 
-.source-viewport[data-scroll-cue="0"] {
-	--source-scroll-cue-opacity: 0;
+.source-viewport[data-scroll-cue="8"] {
+	--source-scroll-cue-opacity: 1;
 }
 
 .source-viewport[data-scroll-cue="1"] {
@@ -643,12 +684,12 @@ html:has(.search[open]) {
 	align-items: baseline;
 	justify-content: space-between;
 	gap: var(--space-md);
-	padding: var(--space-sm) clamp(18px, 2vw, 26px);
+	padding: var(--space-2xs) clamp(18px, 2vw, 26px);
 	border-bottom: 1px solid var(--line-solid);
 	background: var(--bg-code-2);
 	color: var(--muted);
 	font-family: var(--mono);
-	font-size: var(--text-2xs);
+	font-size: var(--text-xs);
 	line-height: 1.45;
 }
 
@@ -659,7 +700,7 @@ html:has(.search[open]) {
 }
 
 .artifact-bar a,
-.artifact-copy {
+.artifact-copy:not([hidden]) {
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px;
@@ -729,6 +770,11 @@ html:has(.search[open]) {
 .source-viewport > pre:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: -2px;
+}
+
+.source-viewport code {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 .artifact-output {
@@ -842,14 +888,13 @@ footer.site {
 		padding-top: 0;
 		justify-self: center;
 	}
-
-	.source-viewport code {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
 }
 
 @media (max-width: 680px) {
+	.source-artifact {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
 	.search-open span,
 	.search-open kbd {
 		display: none;
@@ -941,10 +986,6 @@ footer.site {
 		gap: 0 var(--space-sm);
 		padding-inline: var(--pad);
 		font-size: var(--text-sm);
-	}
-
-	.artifact-bar {
-		padding-block: var(--space-2xs);
 	}
 
 	.source-viewport > pre {

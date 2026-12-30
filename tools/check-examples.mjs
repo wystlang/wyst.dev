@@ -19,7 +19,7 @@
 //   ```layout check         the layout of the ```wyst example directly
 //                           after it, in place of the layout below
 //
-// The homepage example in content/home/ also builds with its layout.
+// Check each homepage module and build hello.wyst with its layout.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -27,7 +27,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import MarkdownIt from "markdown-it";
-import { EXAMPLE, exampleLayout, exampleSource } from "../build/home.mjs";
+import { EXAMPLES, exampleSource } from "../build/home.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DOCS = path.join(ROOT, "content", "docs");
@@ -142,9 +142,11 @@ for (const file of fs.readdirSync(DOCS).filter((f) => f.endsWith(".md")).sort())
 	}
 }
 
-const home = fs.mkdtempSync(path.join(work, "home-"));
-fs.writeFileSync(path.join(home, EXAMPLE.file), exampleSource());
-report(`content/home/${EXAMPLE.file}`, check(home, EXAMPLE.file, exampleLayout()), "");
+for (const { file, layout } of EXAMPLES) {
+	const home = fs.mkdtempSync(path.join(work, "home-"));
+	fs.writeFileSync(path.join(home, file), exampleSource(file));
+	report(`content/home/${file}`, check(home, file, layout && exampleSource(layout)), "");
+}
 
 fs.rmSync(work, { recursive: true, force: true });
 console.log(`${count - failures} of ${count} examples pass`);

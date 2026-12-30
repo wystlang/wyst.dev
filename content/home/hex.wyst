@@ -1,0 +1,8 @@
+const digits: string = "0123456789ABCDEF"
+
+// The mask keeps the low four bits.
+// The compiler proves that index is less than 16.
+pub fn low_digit(byte: u8) -> u8 {
+  const index = byte & 0x0f
+  return load(@digits[index])
+}

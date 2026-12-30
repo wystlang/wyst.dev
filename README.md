@@ -14,7 +14,7 @@ license of each path.
 content/docs/      The documentation pages, one Markdown file each
 content/docs/nav.json
                    The sections of the documentation and the order of the pages
-content/home/      The Wyst example of the homepage
+content/home/      The Wyst examples on the homepage
 build/             The build, the HTML templates, the Wyst highlighter, and the preview server
 assets/            Styles, scripts, fonts, and images
 tools/             The example check, which needs a Wyst compiler
@@ -82,8 +82,10 @@ the check:
 | `wyst dir/name.wyst` | A module that the other examples of the page import. |
 | `wyst fragment` | Not checked. |
 
-The homepage example, `content/home/hello.wyst`, also builds with its
-layout. To see its output, run it on QEMU as `/docs/hello-world/` shows.
+`EXAMPLES` in `build/home.mjs` gives the order of the homepage examples.
+The first example, `content/home/hello.wyst`, builds with its layout.
+To see its output, run it on QEMU as `/docs/hello-world/` shows.
+The other examples are modules that you can import into a program.
 
 Run the check after each compiler change that affects the language. CI does
 not run it, because the compiler repository is private.

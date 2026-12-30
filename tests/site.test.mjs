@@ -8,7 +8,8 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { search } from "../assets/search.mjs";
-import { build } from "../build/build.mjs";
+import { build, highlight } from "../build/build.mjs";
+import { EXAMPLES, exampleSource } from "../build/home.mjs";
 
 let outputDir;
 let pages;
@@ -40,6 +41,25 @@ before(async () => {
 });
 
 after(() => fs.rmSync(outputDir, { recursive: true, force: true }));
+
+test("each homepage choice shows and copies its own Wyst source", () => {
+	const html = fs.readFileSync(fileFor("/"), "utf8");
+	const choices = [...html.matchAll(/<input [^>]*name="example"[^>]*>/g)].map(([tag]) => tag);
+	const panels = [...html.matchAll(/<figure [^>]*>[\s\S]*?<\/figure>/g)].map(([panel]) => panel);
+	assert.equal(choices.length, EXAMPLES.length);
+	assert.equal(panels.length, EXAMPLES.length);
+	assert.deepEqual(choices.filter((tag) => tag.includes(" checked")), [choices[0]]);
+	assert.match(choices[0], /id="select-hello"/);
+	for (const [i, { file, guide }] of EXAMPLES.entries()) {
+		const id = path.basename(file, ".wyst");
+		assert.ok(choices[i].includes(`aria-controls="panel-${id}"`), file);
+		assert.ok(panels[i].includes(`id="panel-${id}"`), file);
+		assert.ok(panels[i].includes(`href="${guide}"`), file);
+		assert.ok(panels[i].includes(`data-copy-target="source-${id}"`), file);
+		const code = highlight(exampleSource(file), "wyst");
+		assert.ok(panels[i].includes(`<code id="source-${id}">${code}</code>`), file);
+	}
+});
 
 test("search covers all documentation pages and links to their headings", () => {
 	const urls = new Set(sections.map((section) => section.url));

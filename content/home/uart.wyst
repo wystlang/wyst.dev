@@ -1,0 +1,20 @@
+// The PL011 serial port on the QEMU virt board.
+#[register_map]
+struct Pl011 {
+  DR: readwrite u32 at 0x00 { DATA: u8 at 0..=7 }
+  FR: readonly  u32 at 0x18 { TXFF: bool at 5 }
+}
+
+#[mmio(0x0900_0000)]
+const uart: Pl011
+
+// Return immediately if the transmit queue is full.
+pub fn try_write(byte: u8) -> bool {
+  if uart.FR.read().TXFF {
+    return false
+  }
+
+  uart.DR.write(DATA = byte)
+
+  return true
+}

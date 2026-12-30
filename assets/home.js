@@ -31,6 +31,7 @@
 		}
 		window.addEventListener("resize", updateSourceScrollCues);
 		window.addEventListener("load", updateSourceScrollCues, { once: true });
+		document.querySelector(".source-artifact").addEventListener("change", updateSourceScrollCues);
 		updateSourceScrollCues();
 	}
 
@@ -79,6 +80,7 @@
 		}
 
 		const initialLabel = button.textContent.trim();
+		button.hidden = false;
 		let resetTimer;
 		button.addEventListener("click", async () => {
 			if (button.disabled) return;
