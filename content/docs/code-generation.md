@@ -760,7 +760,8 @@ The `and` of `slot` is the one of its source, `i & 15`.
   promise of the architecture.
 - The mask is only for an index. On a wrong path, the CPU can still take the
   value of `.Some(v)` when the tag is `.None`, or run past a test that is
-  not of an index.
+  not of an index. It can also go on after the `brk` of a `trap()`, so a
+  failed test with a `trap()` ends no wrong path.
 - The compiler reads the words of each mask again after it makes a function.
   The build stops when an index has no mask.
 
@@ -844,7 +845,10 @@ entry order, then the function
 of each [function symbol](/docs/layout-files/#function-symbols) of the
 layout in file order, then the other functions breadth first. Each
 function adds its new callees and the new functions that it takes with
-`@` to the end of the order, in the order of their first use. A function
+`@` to the end of the order, in the order of their first use. Each
+function starts at the end of the one before it, or with
+[`functions align`](/docs/layout-files/#function-alignment) at the next
+multiple of that alignment, with words of 0 between the two. A function
 that the entry, the vector tables, and the function symbols of the layout
 do not reach gets no code. `.rodata` holds only the strings and the
 constant tables whose address the code of the reached functions takes,
