@@ -30,15 +30,16 @@ body.docs footer.site .wrap {
 .doc-sidebar-toggle {
 	display: none;
 	grid-column: 1 / -1;
-	justify-self: start;
+	align-items: center;
+	gap: var(--space-xs);
 	min-height: 44px;
 	padding: var(--space-xs) 0;
 	border: 0;
-	border-bottom: 1px solid var(--reference);
+	border-bottom: 1px solid var(--line-solid);
 	background: transparent;
 	color: var(--reference);
 	font-family: var(--mono);
-	font-size: var(--text-sm);
+	font-size: var(--text-base);
 	cursor: pointer;
 }
 
@@ -481,6 +482,7 @@ body.docs footer.site .wrap {
 @media (max-width: 860px) {
 	.doc-wrap {
 		grid-template-columns: minmax(0, 1fr);
+		padding-top: var(--space-xs);
 	}
 
 	.doc-sidebar-toggle {
@@ -491,11 +493,10 @@ body.docs footer.site .wrap {
 		position: static;
 		display: none;
 		max-height: none;
-		margin-bottom: var(--space-lg);
 		padding: var(--space-md);
-		border-top: 1px solid var(--line-solid);
 		border-bottom: 1px solid var(--line-solid);
 		background: var(--bg-code);
+		font-size: var(--text-base);
 	}
 
 	.doc-sidebar-home,
@@ -511,11 +512,130 @@ body.docs footer.site .wrap {
 	.doc-sidebar.is-open {
 		display: block;
 	}
+
+	.doc-article {
+		margin-top: var(--space-lg);
+	}
+
+	.doc-body h2,
+	.doc-body h3,
+	.doc-body h4 {
+		padding-right: var(--space-xl);
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+
+	.doc-body .doc-anchor {
+		left: auto;
+		right: 0;
+		font-size: var(--text-lg);
+		color: var(--muted);
+		opacity: 1;
+	}
+
+	.doc-body .wyst-code:not(.language-text) code {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
 }
 
-@media (max-width: 620px) {
+@media (max-width: 680px) {
+	.doc-index .wrap {
+		padding-block: var(--space-lg) var(--space-2xl);
+	}
+
+	.doc-index-head {
+		margin-bottom: 0;
+	}
+
+	.doc-index-group {
+		margin-top: var(--space-xl);
+	}
+
 	.doc-index-grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
+	.doc-index-card {
+		padding-block: var(--space-md);
+	}
+
+	.doc-index-card h3 {
+		margin-top: 0;
+		font-size: var(--text-xl);
+	}
+
+	.doc-index-card p {
+		font-size: var(--text-md);
+	}
+
+	.doc-article-head {
+		margin-bottom: var(--space-lg);
+		padding-bottom: var(--space-md);
+	}
+
+	.doc-article-head .eyebrow {
+		margin-bottom: var(--space-xs);
+	}
+
+	.doc-article-head h1,
+	.doc-index-head h1 {
+		font-size: clamp(28px, 8vw, 36px);
+		text-wrap: balance;
+	}
+
+	.doc-lede {
+		margin-top: var(--space-sm);
+	}
+
+	.doc-lede,
+	.doc-index-lede p,
+	.doc-body {
+		font-size: var(--text-lg);
+		line-height: 1.6;
+		text-wrap: pretty;
+	}
+
+	.doc-body h2 {
+		margin-top: var(--space-xl);
+		font-size: 24px;
+	}
+
+	.doc-body h3 {
+		margin-top: var(--space-lg);
+		font-size: 20px;
+	}
+
+	.doc-body table {
+		width: auto;
+		margin-inline: calc(-1 * var(--space-xs));
+	}
+
+	.doc-body th,
+	.doc-body td {
+		min-width: 10ch;
+		padding: var(--space-xs);
+		overflow-wrap: anywhere;
+	}
+
+	.doc-body th code,
+	.doc-body td code {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.doc-body > .wyst-code {
+		margin: var(--space-md) calc(-1 * var(--pad));
+		padding-inline: var(--pad);
+	}
+
+	.doc-pager {
+		gap: var(--space-md);
+		margin-top: var(--space-xl);
+		overflow-wrap: anywhere;
+	}
+
+	.doc-pager a span {
+		font-size: var(--text-xs);
+	}
 }
