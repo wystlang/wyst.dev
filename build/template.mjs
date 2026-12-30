@@ -5,7 +5,7 @@ export const SITE = "https://wyst.dev";
 export const GITHUB_URL = "https://github.com/wystlang/wyst.dev";
 
 const DESCRIPTION =
-	"Wyst is an experimental ARM64 language and compiler for low-level code that stays readable without hiding machine behavior or cost.";
+	"Wyst is an experimental systems language for ARM64. It checks device register access and assembly, proves array indexes are in bounds, and emits machine code directly.";
 
 export function escapeHtml(s) {
 	return String(s)
@@ -48,16 +48,16 @@ function head({ title, description, url, assets, stylesheets }) {
 	</head>`;
 }
 
-function header(active) {
-	const current = active ? ' class="is-active" aria-current="page"' : "";
+function header(url) {
+	const current = (path) => url === path ? ' class="is-active" aria-current="page"' : "";
 	return `	<header class="site">
 		<div class="wrap nav">
 			<a class="brand" href="/" aria-label="Wyst home">
 				<img class="brand-wordmark" src="/assets/wordmark-accent.svg" width="87" height="48" alt="" aria-hidden="true" />
 			</a>
 			<nav class="nav-links" aria-label="Primary">
-				<a href="/docs/"${current}>docs</a>
-				<a href="${GITHUB_URL}" rel="noopener">source</a>
+				<a href="/docs/"${current("/docs/")}>docs</a>
+				<a href="/docs/status/"${current("/docs/status/")}>status</a>
 			</nav>
 		</div>
 	</header>`;
@@ -67,7 +67,10 @@ function footer() {
 	return `	<footer class="site">
 		<div class="wrap foot-simple">
 			<p class="foot-simple-note"><b>“Wyst”</b> is pronounced “<b>wist</b>,” an old word meaning “to know.”</p>
-			<a href="${GITHUB_URL}/blob/main/LICENSE.md" rel="noopener">license</a>
+			<nav class="nav-links" aria-label="Website">
+				<a href="${GITHUB_URL}" rel="noopener">website source</a>
+				<a href="${GITHUB_URL}/blob/main/LICENSE.md" rel="noopener">license</a>
+			</nav>
 		</div>
 	</footer>`;
 }
@@ -82,7 +85,7 @@ function shell({ title, description, url, assets, bodyClass, body, scripts = [] 
 ${head({ title, description, url, assets, stylesheets })}
 	<body class="${bodyClass}">
 		<a class="skip" href="#main">Skip to content</a>
-${header(bodyClass === "docs")}
+${header(url)}
 ${body}
 ${footer()}${scriptTags}
 	</body>
@@ -198,7 +201,7 @@ export function docIndexPage({ assets, nav, title, summary, introHtml }) {
 
 export function homePage({ assets, body }) {
 	return shell({
-		title: "Wyst: ARM64 language and compiler",
+		title: "Wyst · A systems language for ARM64",
 		description: DESCRIPTION,
 		url: "/",
 		assets,

@@ -1,15 +1,15 @@
 ---
 title: Installation
-summary: Build the compiler, install QEMU, and set up your editor.
+summary: Build the compiler from its private repository and install QEMU.
 ---
 
-You need three things: the compiler, `wync`; QEMU, to run programs; and an
-editor that formats Wyst files on save.
+To build `wync`, you need access to the private `wystlang/wyst` repository.
+Without access, you can still read [Hello, world!](/docs/hello-world/)
+and see the [machine code](/docs/code-generation/#an-example) it produces.
 
 ## The compiler
 
-`wync` is a Rust program. Its source is in the `wystlang/wyst` repository,
-which is private now. The repository pins the Rust toolchain in
+`wync` is a Rust program. The repository pins the Rust toolchain in
 `rust-toolchain.toml`, and `rustup` installs that toolchain on the first
 build. `cargo` also needs a linker for the host. On macOS, install the
 Xcode Command Line Tools with `xcode-select --install`.
@@ -41,7 +41,7 @@ Homebrew:
 brew install qemu
 ```
 
-The compiler tests pass with QEMU 11.1.2. Pin the version that works for
+The compiler tests pass with QEMU 11.1.4. Pin the version that works for
 you with `brew pin qemu`, and upgrade it as a separate step.
 [Running on QEMU](/docs/qemu/) gives the command line.
 
