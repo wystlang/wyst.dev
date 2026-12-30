@@ -453,6 +453,11 @@ The value must fit the field, as a literal must. A local is not a constant.
 Use `for i in a ..< b` inside an `asm` block to repeat instructions
 without a branch. Both bounds must be constants of type `u64`. The
 compiler gives `i` each value from `a` up to but excluding `b`, in order.
+If `a >= b`, the group gives no lines. Thus a constant of the target, 0 or 1,
+as the end of a group gives lines that only one target has. An `if` around
+the block differs: the compiler keeps each branch of the source, also one on
+a constant, and its test changes a register.
+
 For example, this function loads the first word and then adds the words
 at byte offsets 8, 16 and 24.
 
@@ -833,7 +838,8 @@ fn resume() -> never {
 }
 ```
 
-The compiler writes one word after the `eret`, `brk #0`, as [Code
+The compiler writes one word after the `eret`, `sb`, which stops a CPU that
+goes on there on a wrong path, as [Code
 generation](/docs/code-generation/#the-word-after-eret) gives. It is the one
 word that the compiler adds to the lines of a block.
 
