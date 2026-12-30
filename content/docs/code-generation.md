@@ -775,6 +775,49 @@ masks.wyst:26:42 index masks.byte 0x4008008c cmp csel
 masks.wyst:30:24 index masks.slot 0x40080078 held
 ```
 
+## The word after `eret`
+
+The code of an `eret` line is `eret` and then `brk #0`. `eret` always leaves,
+so no path of the program gets to the `brk`. But a CPU also starts
+instructions before it knows that they run, and drops their results when they
+do not. The architecture lets it start the word after an `eret` in this way.
+Without the `brk`, that word is the code of another path or of another
+function, and it starts with the registers that the block loaded for the lower
+exception level:
+
+```wyst
+#[naked]
+pub fn enter() -> never {
+  asm(entry in x0 = 0x4010_0000, state in x1 = 0) -> never {
+    msr elr_el1, x0
+    msr spsr_el1, x1
+    movz x0, #0
+    movz x1, #0
+    eret
+  }
+}
+```
+
+```text
+enter:  mov   x9, #0x40100000
+        mov   x10, #0x0
+        mov   x0, x9
+        mov   x1, x10
+        msr   ELR_EL1, x0
+        msr   SPSR_EL1, x1
+        mov   x0, #0x0
+        mov   x1, #0x0
+        eret
+        brk   #0
+```
+
+`brk` makes an exception, so the CPU does not start the word after it. No other
+end of a path needs such a word: a loop with no end ends in `b`, a call of a
+function that returns `never` is a `b` or a `bl`, and `trap()` is `brk`. After
+an `svc`, an `hvc`, or an `smc`, the block or the program gives the next code.
+A CPU can also start the word after a `ret`, and the compiler writes no word
+there now.
+
 ## Linking
 
 The linker puts each function in its section, in this order: the entry,
