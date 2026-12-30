@@ -1,6 +1,6 @@
 ---
 title: Compiler status
-summary: Availability of wync, supported features, and workarounds for current limits.
+summary: Wyst is experimental and has no version number. Its compiler, wync, targets ARM64.
 ---
 
 ## Availability
@@ -14,28 +14,37 @@ contains the site, documentation, and examples.
 - With access to `wystlang/wyst`, you can [build wync](/docs/installation/)
   and [run the example](/docs/hello-world/#build-and-run) on QEMU.
 
+## Targets
+
+`wync build` writes an [AArch64 ELF executable](/docs/elf-output/).
+With `--raw`, it writes a [raw image](/docs/elf-output/#raw-image).
+Vale, an operating system written in Wyst, runs on QEMU `virt` and on
+a Mac Studio with the M1 Ultra.
+
+## Feature support
+
+Feature names link to the documentation. Support links lead to
+current limits and workarounds.
+
+| Feature | Support |
+| --- | --- |
+| [Build](/docs/compiler/) and [format](/docs/formatting/) | Implemented |
+| [Layout files](/docs/layout-files/) and [code generation](/docs/code-generation/) | Implemented |
+| [Function calls](/docs/functions/), [branches and range loops](/docs/control-flow/) | Implemented |
+| [System registers](/docs/system-registers/) | Implemented |
+| [Variables](/docs/constants-and-variables/) and [strings](/docs/values/#strings) | [Partial](#variables-and-strings) |
+| [Local arrays](/docs/constants-and-variables/#local-arrays) and [index proofs](/docs/index-proofs/) | [Partial](#arrays-and-indexes) |
+| [Addresses and slices](/docs/addresses/) | [Partial](#addresses-and-slices) |
+| [`Option` and `Result`](/docs/options/) | [Partial](#option-and-result) |
+| [Linear values](/docs/functions/#linear-values) | [Partial](#linear-values) |
+| [Structs](/docs/structs/) and [enums](/docs/enums-and-bit-structs/) | [Partial](#structs-and-enums) |
+| [Devices](/docs/registers/), [assembly](/docs/assembly/) and [boot](/docs/boot-and-exceptions/) | [Partial](#devices-assembly-and-boot) |
+| [Type parameters](/docs/syntax/) | [Not implemented now](#type-parameters) |
+
 ## Implemented now
 
-Look up a [keyword, builtin or attribute](/docs/words/) to see where you
-can use it. The language tour gives the rules and examples.
-
-- Organize code in [modules](/docs/modules/). Declare
-  [constants, tables and variables](/docs/constants-and-variables/).
-  See [values](/docs/values/) and [operators](/docs/operators/) for expressions.
-- Write [functions](/docs/functions/) with [branches and loops](/docs/control-flow/).
-  Handle [`Option` and `Result`](/docs/options/) and track
-  [linear values](/docs/functions/#linear-values).
-- Define [plain structs](/docs/structs/) or [enums and bit structs](/docs/enums-and-bit-structs/).
-  Read and write memory with [addresses and slices](/docs/addresses/).
-  Declare [local arrays](/docs/constants-and-variables/#local-arrays) in the
-  stack frame of a function.
-  Use [index proofs](/docs/index-proofs/) to keep accesses in bounds.
-- Access [devices and register banks](/docs/registers/) and
-  [system registers](/docs/system-registers/). Write [checked assembly](/docs/assembly/)
-  and set up [boot, stacks and exception handlers](/docs/boot-and-exceptions/).
-- [Build](/docs/compiler/) and [format](/docs/formatting/) a program.
-  See [layout files](/docs/layout-files/), [code generation](/docs/code-generation/)
-  and [ELF output](/docs/elf-output/) for the image and its instructions.
+See [keywords and builtins](/docs/words/), [values](/docs/values/), and
+[operators](/docs/operators/) for the forms that `wync` accepts.
 
 You can [repeat lines of assembly](/docs/assembly/#repeated-lines) with
 constant bounds. The compiler emits these three instructions with
@@ -62,47 +71,166 @@ static_assert(clock_key == 0x434c_4b4d)
 
 ## Not implemented now
 
-The [grammar](/docs/syntax/) and design include forms that the compiler
-does not implement now. For these forms, the compiler names the feature,
-as in `error: a type parameter is not implemented now`.
+These forms are in the [grammar](/docs/syntax/) or the design. For
+features outside the design, see [Not in the language](/docs/goals/#not-in-the-language).
 
-| Form | Now |
-| --- | --- |
-| `for x in` a slice or an array of an enum with values or of an `Option` | Use `for i in 0 ..< len(s)` and `@s[i]`. |
-| A local `var` of a type other than `bool`, `u8` to `u64`, `i8` to `i64`, a `#[bits]` struct, an enum, an address, an `Option`, a slice, a struct value, and an array, such as a `string` that is not in an `Option`, or a `Result` | Use a `const`, put the `string` in an `Option`, or unwrap the `Result` with `else`, `?`, or `match`. |
-| A bound of a remainder against a local, such as `x % len(s)` against `len(s)` for `@s[x % len(s)]` | Put the remainder in a `const` local, and test it: `if at >= len(s) { return }`. |
-| A proof of an array index `x` from a test `x < n` when `n` is a module variable, when a value of `n` needs another such test, or when a local `var` or a module variable gets the value of `x`, and from `x <= n`, as [Tests against a parameter](/docs/index-proofs/#tests-against-a-parameter) gives | Compare `x` or `n` with a constant: `if x >= 8 { return }`. |
-| A first value of a local array, such as `var a: [2]u8 = [1, 2]` | The array starts as 0. Write it with `store`. |
-| `lend` before an `Option` or a `Result` of an address or of a slice | Unwrap it, and give the address to a `lend` parameter. |
-| `?` inside an expression, such as `return f()?` | Use `const x = f()?`, then use `x`. |
-| A module constant of an `Option` of a plain struct or of an address | Use a local `const`, or unwrap the `Option` with `else`, `?`, or `match`. |
-| A module constant or variable of an `Option` with no type, such as `const copy = port` with an `Option` constant `port` | Give it the type, as in `const copy: Option<u16> = port`. |
-| A value of an `Option` in a constant table, other than `.None` of an `Option` of an address | Refused. |
-| `string` as the type of a local `var` that is not in an `Option`, and a `string` parameter of the entry, also in an `Option` or a `Result` | Use a local `const`, an `Option<string>` local `var`, a parameter of a function that a call starts, or a result. |
-| A `string` in a module variable, in a struct that is not the type of a constant table, or at an address, such as `@string`, also in an `Option` | Refused. Only a constant table holds a `string` in memory. A record keeps the bytes of its text in an array, with their count. |
-| A value of a struct that holds a `string`, such as `load(@names[0])` | Load each field. |
-| A `Result` in memory, a local `var` and a module variable or constant of a `Result`, `==` and `!=` on a `Result`, an `Option` of a `Result`, a `Result` of an `Option`, of a `Result`, or of a linear type, a `Result` parameter of a naked function, and `undo` in a function with a `Result` result | Keep the `Result` in a local `const`, and unwrap it with `else`, `?`, or `match`. |
-| Type parameters, and type arguments of a declared type | Refused. |
-| A parameter of an `Option` of a linear type without `xfer` | Take the `Option` with `xfer`, or unwrap it and lend its value. |
-| A linear type in memory without an `Option`, an `Option` in memory of a linear struct with no fields, and a module variable, a local array, and a constant table of a linear type | Keep an `Option` of the type in a plain struct at an address, as [Linear values in memory](/docs/functions/#linear-values-in-memory) gives. |
-| A constant of a variant whose value is an address, also in a constant table or as the first value of a module variable | Use a variant without an address, and assign or store the address. |
-| A variant whose value is a slice, an `Option` of an address, or an address of another type, such as `@bool` | Use an address of an integer or of a plain struct, and a variant without a value for "none". |
-| Devices and vector tables of another module, and `pub` on a device | A module uses only the `pub` functions, constants, plain structs, `#[bits]` structs, register maps, enums, and system registers, and `@m.f` of the `pub` functions of another module. |
-| A plain struct with fields as a module variable, also in an `Option`, an `Option` in memory of a struct that is not a value, an `Option` of a struct whose value takes 8 registers, a value of a struct with a field of another type, such as an array, and `@` of a struct local or parameter | Use a local `const` or the address of the struct. |
-| A parameter of fewer than 64 bits of the entry or of a naked function: a `u8`, `u16`, or `u32`, an enum, or a `#[bits]` struct, and a parameter of the entry of a plain struct with such a field, of an `Option` of such a type, or of an enum with such a value of a variant | Take a `u64`, and narrow it, such as with `truncate`, in a function that is not naked. |
-| A field of a plain struct of another type, such as a slice | A field is `bool`, `u8` to `u64`, `i8` to `i64`, an enum, a plain struct, a `#[bits]` struct, an address of an integer or of a plain struct, an `Option` of one of these other than a plain struct that is not a value, or an array of them. |
-| `store` of a value other than a literal at a struct with a field of another type, such as an array, and a literal of `store` of a struct or of an array of more than 4096 bytes, other than `{}` and `[]` | Store a literal. For a struct of more than 4096 bytes, store `{}`, and then each field. |
-| A constant table with a value of more than 65536 bytes | Give the bytes of a table of type `[N]u8` in a file, as [Files of data](/docs/constants-and-variables/#files-of-data) gives. |
-| `load` of a struct with a field of another type | Load each field. |
-| A value of a struct with an address field | Use the address of the struct, and load each field. |
-| An address in a constant table of a layout symbol other than the start of a `code` or `rodata` section, or of a target other than a plain struct of the module of the table, such as `@[64]u8` | Declare a struct with the array as a field, and use the start of the section, as [Section addresses](/docs/layout-files/#section-addresses) gives. |
-| `@` of a local, or of a module variable or a module constant that is not an address or a constant table | Refused. |
-| `@T` for another `T`, such as `@@bool` or `@[2][2]u8` | `T` is `bool`, `u8` to `u64`, `i8` to `i64`, an enum, a plain struct, a `#[bits]` struct, an address of an integer or of a plain struct, an `Option` of one of these other than a plain struct that is not a value, or an array of them. |
-| `bitcast` of a `u8`, `u16`, or `u32` to a type of another width, such as a `u64` or an address | Make a `u64` with `widen` first. |
-| Arrays as values: parameters, locals, and variables, a literal such as `[1, 2]` other than the value of a constant table, of `store` at an array, or of an array field in a literal of `store`, and `load` of an array other than the value of `store` at an array | An array is only the target of an address, an array of devices, or a constant table. |
-| A view `@[]F` of an address that is not the address of an array, such as `@[]u8` of a `@Note` | View the address as an array, such as `@[12]u8`, and take a view or a slice of the array. |
-| A device as a parameter, such as `gic: Gic` | Take the address of the device, `gic: @Gic`, and give it `@gic`. |
-| The address of a register map as a module variable or in an `Option` | Put the address in a local `const` or a parameter. |
-| An order of a signed field, such as `#[most(f)]` before an `i64` field, and an `Option` in memory of a struct with an [order of two fields](/docs/structs/#order-of-two-fields) | Use an unsigned field. Keep a `bool` field in place of the `Option`. |
-| A limit on an `Option<iN>` field, such as an `Option<i64>`, a limit on an array of `Option`, a `load` of an `Option` field with a limit in a naked function, and a limit on a parameter of the entry or of a naked function | Refused. A limit is on a field of `u8` to `u64`, of an array of one, or of an `Option` of one, or on a parameter of `u8` to `u64` of a function that a call starts. |
-| A `Result` of an enum with values | Refused. |
+### Type parameters
+
+Type parameters and type arguments for types you declare are not
+implemented now. For a type parameter, `wync` reports
+`error: a type parameter is not implemented now`. The builtin types
+`Option` and `Result` take type arguments.
+
+### Variables and strings
+
+- **Local variables.** A [local `var`](/docs/constants-and-variables/#locals)
+  can hold a `bool`, an integer, a `#[bits]` struct, an enum, an address,
+  an `Option`, a slice, or a struct value. It can also reserve space for
+  a [local array](#arrays-and-indexes). For a `string`, use a local `const`
+  or a `var` of type `Option<string>`. For a `Result`, use a local `const`.
+- **Entry parameters.** The entry cannot take a `string`, even in an
+  `Option` or a `Result`. A function that a call starts can take a
+  `string` or return one.
+- **Strings in memory.** Only a constant table can hold a `string` in
+  memory. This excludes module variables, fields of other structs, and
+  addresses such as `@string`, even with an `Option`. In a record, keep
+  the bytes in an array and store their count in another field.
+- **Table records.** If a struct in a constant table has a `string`
+  field, load each field separately. You cannot load the whole record
+  with `load(@names[0])`.
+
+### Arrays and indexes
+
+- **Local arrays.** Declare `var a: [2]u8` without an initial value.
+  Each element starts at 0. Use `store(@a[0], 1)` to write an element.
+  You can pass `@a` to a [`lend` parameter](/docs/addresses/#lent-addresses).
+- **Array values.** You cannot pass an array by value or assign it to a
+  local or module variable. Use an address or a slice. To copy an array,
+  use `store(p, load(q))` with the same element type and count at both
+  addresses. This is the only use of `load` on a whole array.
+- **Array literals.** Use `[1, 2]` in a constant table, in a `store` to
+  an array, or for an array field in a struct literal in `store`. For
+  arrays larger than 4096 bytes, `store` accepts only the empty literal
+  `[]` or a copy from another array.
+- **Large tables.** A constant table with a literal value can hold up
+  to 65536 bytes. For a larger `[N]u8` table, put the bytes in a
+  [file](/docs/constants-and-variables/#files-of-data).
+- **Iteration.** If the elements are options or enums with values,
+  use an index in place of `for x in s`. Use `for i in 0 ..< len(s)`
+  for a slice or `for i in 0 ..< N` for an array of length `N`.
+  Access each element with `@s[i]`.
+- **Remainders.** For `@s[x % len(s)]`, the compiler cannot prove the
+  bound from the remainder alone. Put the remainder in a local `const`
+  named `at` and test `if at >= len(s) { return }` before you use `@s[at]`.
+- **Variable bounds.** The [proof for `x < n`](/docs/index-proofs/#tests-against-a-parameter)
+  fails if `n` is a module variable or a value of `n` needs another such
+  proof. The proof does not carry over to a local `var` or module variable
+  that gets `x`. The test `x <= n` gives no such proof. Compare `x` or `n`
+  with a constant, as in `if x >= 8 { return }`.
+
+### Addresses and slices
+
+- **Taking an address.** You can take the address of a local array,
+  but not of another local, a parameter, or a module variable. For a
+  constant table, use `@table`. For an address constant, use its name
+  without `@`.
+- **Address types.** For `@T`, use a [supported target type](/docs/addresses/#address-types).
+  For example, `@@bool` and `@[2][2]u8` are not implemented now.
+- **Lending.** You cannot put `lend` before an `Option` or `Result`
+  that holds an address or a slice. Unwrap it and pass the address
+  or slice to a `lend` parameter.
+- **Slice views.** A [view](/docs/addresses/#views) of type `@[]F`
+  needs an array address. To get `@[]u8` from a `@Note` of 12 bytes,
+  first take a view as `@[12]u8`. Then take a view or slice of the array.
+- **Conversions.** [`bitcast`](/docs/addresses/#bitcast) cannot change
+  the width of an integer. To make an address from a `u8`, `u16`, or
+  `u32`, first use `widen` to make a `u64`.
+- **Layout symbols in tables.** Use the [start of a `code` or `rodata` section](/docs/layout-files/#section-addresses).
+  The target must be a plain struct in the module of the table. For
+  an array such as `[64]u8`, put the array in a field of that struct.
+
+### Option and Result
+
+- **The `?` operator.** You cannot use `?` inside an expression such as
+  `return f()?`. Write `const x = f()?` and then `return x`.
+- **Module declarations.** Give an `Option` constant or variable its
+  type, as in `const copy: Option<u16> = port`. For an `Option` of a
+  plain struct or address, use a local `const` in place of a module
+  constant, or unwrap the value with `else`, `?`, or `match`.
+- **Constant tables.** The only `Option` value in a constant table is
+  `.None` for an `Option` of an address.
+- **Result storage.** You cannot keep a [`Result`](/docs/options/#result)
+  in memory, a local `var`, a module variable, or a module constant.
+  Use a local `const` and unwrap it with `else`, `?`, or `match`.
+- **Result types.** An `Option` cannot hold a `Result`. A `Result`
+  cannot hold an `Option`, another `Result`, an enum with values, or
+  a linear value.
+- **Result operations.** You cannot compare two results with `==` or
+  `!=`, pass a `Result` to a naked function, or use `undo` in a function
+  that returns a `Result`.
+
+### Linear values
+
+- **Parameters.** Use `xfer` for an `Option` parameter that holds a
+  linear value. To lend the value, unwrap the `Option` first.
+- **Storage.** To keep a [linear value in memory](/docs/functions/#linear-values-in-memory),
+  use an `Option` of a linear `#[bits]` struct in a plain struct at an
+  address. Memory cannot hold the linear value alone or an `Option` of
+  a linear struct with no fields. Module variables, local arrays, and
+  constant tables cannot hold linear values, even in an `Option`.
+
+### Structs and enums
+
+- **Field types.** Use a [plain struct field type](/docs/structs/#plain-structs).
+  For example, a slice cannot be a field.
+- **Struct values.** A [struct value](/docs/structs/#struct-values) takes
+  at most 8 registers, or 7 inside an `Option` or `Result`. If a field
+  such as an array or address prevents use of the struct as a value,
+  pass the address of the struct and load each field separately. Use a
+  literal to store the whole struct.
+- **Large structs.** For a struct larger than 4096 bytes, `store` accepts
+  only `{}` as a literal. If 0 is valid for each field, store `{}` and
+  then write each field.
+- **Module variables.** A module variable cannot hold a plain struct
+  with fields, even in an `Option`. Use a local `const` or an address.
+- **Field order.** Use unsigned fields for an [order of two fields](/docs/structs/#order-of-two-fields).
+  In memory, an `Option` cannot hold a struct with such an order or a
+  struct that is not a value. Use a separate `bool` field to indicate
+  whether the struct is present.
+- **Field limits.** A [limit](/docs/structs/#fields-with-a-limit) can
+  apply to an unsigned integer, an array of unsigned integers, or an
+  `Option` of an unsigned integer. It cannot apply to `Option<i64>` or
+  an array of `Option`. A naked function cannot load an `Option` field
+  with a limit.
+- **Variant types.** For a variant that holds an address, use the
+  address of an integer or plain struct. A slice, an `Option` of an
+  address, and other addresses such as `@bool` are not implemented now.
+  Use a variant without a value for the case with no address.
+- **Variant constants.** A variant that holds an address cannot be a
+  constant, a constant table entry, or the initial value of a module
+  variable. Start with a variant without an address, then assign or
+  store the variant with the address.
+
+### Devices, assembly and boot
+
+- **Modules.** You cannot use `pub` on a device or use a device or
+  vector table from another [module](/docs/modules/#pub). Export a
+  function that accesses the device.
+- **Device parameters.** Pass the address `@gic` to a parameter
+  `gic: @Gic`. You cannot pass the device by value as `gic: Gic`.
+- **Register maps.** Keep the address of a register map in a local
+  `const` or parameter. A module variable or an `Option` cannot hold it.
+- **Repeated assembly.** In [repeated lines](/docs/assembly/#repeated-lines),
+  an expression that uses the index has type `u64`. Negative values
+  such as `#-8 * i` are not implemented now.
+- **Entry and naked functions.** These functions cannot take `u8`,
+  `u16`, `u32`, or an enum without values or a `#[bits]` struct backed
+  by one of these types. The entry also excludes these types in a
+  plain struct field, an `Option`, or an enum variant. Take a `u64`,
+  then use `truncate` in a function that is not naked. A
+  [naked function](/docs/boot-and-exceptions/#parameters) also cannot
+  take an enum with values.
+- **Parameter limits.** Only a function that a call starts can have a
+  [parameter with a limit](/docs/functions/#parameters-with-a-limit).
+  Use an unsigned integer parameter. The entry and naked functions
+  cannot have parameter limits.
