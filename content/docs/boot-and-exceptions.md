@@ -572,11 +572,11 @@ fn main(boot_args: u64) -> never {
 vector table of EL1. With `#[el2]`, in either order, it declares the table
 of EL2. A program has at most one table of each level.
 
-```wyst
+```wyst kernel/boot.wyst
 import runtime.semihost
 
 #[vector_table]
-const vectors = {
+pub const vectors = {
   current_sp0_sync = stop
   current_sp0_irq = stop
   current_sp0_fiq = stop
@@ -593,13 +593,6 @@ const vectors = {
   lower_aarch32_irq = stop
   lower_aarch32_fiq = stop
   lower_aarch32_serror = stop
-}
-
-pub fn install() {
-  asm(base = @vectors) {
-    msr vbar_el1, base
-    isb
-  }
 }
 
 fn fault() -> never {
@@ -625,8 +618,22 @@ fn stop() -> never {
 - The table of EL1 goes in the section `.vectors` of the layout, and the
   table of EL2 in `.vectors_el2`. Each must have an alignment of at least
   0x800, and holds only its table.
-- In its module, `@name` gives the address of the table, a `u64`, so that
-  the code can write it to `VBAR_EL1` or `VBAR_EL2`.
+- `@name` gives the address of the table as a `u64`. If the table is
+  `pub`, a module that imports its module as `m` can use `@m.name`.
+  Both forms give the address in the copy of the image that runs the code.
+
+Each CPU can install the table of `kernel.boot` with this function.
+
+```wyst
+import kernel.boot
+
+fn install() {
+  asm(base = @boot.vectors) {
+    msr vbar_el1, base
+    isb
+  }
+}
+```
 
 `trap()` is the instruction `brk #0`. At EL1 on `SP_EL1`, it takes the
 entry `current_spx_sync`.

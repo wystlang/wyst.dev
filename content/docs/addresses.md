@@ -1062,6 +1062,29 @@ fn fields(bytes: @[]u8) -> u64 {
 }
 ```
 
+Two cursors of equal length can advance together. End a conditional loop
+or an `if` without `else` with the two assignments below. Use the same
+literal or the size of the same named type for both steps. With no
+other assignment to either cursor in the block, the lengths are equal
+at each pass and after the block. One test proves room in both slices.
+
+```wyst
+fn copy_words(a: @[]u8, b: @var []u8) {
+  if len(a) != len(b) { return }
+
+  var from = a
+  var to = b
+
+  for len(from) >= 8 {
+    const word: @u64 = bitcast(from)
+    const target: @var u64 = bitcast(to)
+    store(target, load(word))
+    from = @from[8 ..]
+    to = @to[8 ..]
+  }
+}
+```
+
 An assignment changes the length, so the checker forgets each bound of
 `len(rest)`, as [Index proofs](/docs/index-proofs/#local-variables)
 gives, and an index after it needs a new proof:
