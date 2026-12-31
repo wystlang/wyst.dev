@@ -116,6 +116,8 @@ Two modules can import each other.
   also name `@m.f`, as the value of a symbol, and then the build reads
   module `m` when no module imports it. See
   [Layout files](/docs/layout-files/#function-symbols).
+- `@m.t` gives the address of the `pub` vector table `t`. See
+  [Exception vector tables](/docs/boot-and-exceptions/#the-exception-vector-tables).
 - `m.R.read()`, `m.R.write(...)`, and `m.R.modify(...)` access the `pub`
   system register `R`.
   See [System registers](/docs/system-registers/#sharing-a-register).
@@ -158,10 +160,9 @@ fn take(i: u64) {
 
 Only the module that declares a linear type makes a value of it with a
 literal and consumes a value of it, also when the type is `pub`, as
-[Linear values](/docs/functions/#linear-values) gives. A module variable,
-a device, and a vector table are local to their module now. A `pub`
-device is not implemented now. A call to a function that is not `pub` is
-an error:
+[Linear values](/docs/functions/#linear-values) gives. A module variable and
+a device are local to their module. A `pub` device is not implemented now.
+A call to a function that is not `pub` is an error:
 
 ```wyst fails
 import drivers.serial

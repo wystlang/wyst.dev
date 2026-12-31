@@ -215,9 +215,8 @@ implemented now. For a type parameter, `wync` reports
 
 ### Devices, assembly and boot
 
-- **Modules.** You cannot use `pub` on a device or use a device or
-  vector table from another [module](/docs/modules/#pub). Export a
-  function that accesses the device.
+- **Modules.** A device is local to its [module](/docs/modules/#pub).
+  Export a function that accesses the device.
 - **Device parameters.** Pass the address `@gic` to a parameter
   `gic: @Gic`. You cannot pass the device by value as `gic: Gic`.
 - **Register maps.** Keep the address of a register map in a local
