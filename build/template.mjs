@@ -67,7 +67,8 @@ function header(url, assets) {
 			</a>
 			<nav class="nav-links" aria-label="Primary">
 				<a href="/docs/"${current("/docs/")}>docs</a>
-				<a href="/docs/status/"${current("/docs/status/")}>compiler status</a>
+				<a href="/playground/"${current("/playground/")}>playground</a>
+				<a href="/docs/status/" aria-label="compiler status"${current("/docs/status/")}><span>compiler&nbsp;</span>status</a>
 				<button class="search-open" type="button" aria-label="Search docs" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" hidden>
 					${searchIcon}<span>search docs</span><kbd>Ctrl K</kbd>
 				</button>
@@ -102,9 +103,10 @@ function footer() {
 }
 
 function shell({ title, description, url, assets, bodyClass, body, scripts = [] }) {
-	const stylesheets = bodyClass === "home-page" ? ["wyst.css"] : ["wyst.css", "docs.css"];
+	const stylesheets = ["wyst.css"];
+	if (bodyClass !== "home-page") stylesheets.push(bodyClass === "play-page" ? "playground.css" : "docs.css");
 	const scriptTags = scripts
-		.map((name) => `\n\t\t<script src="${assets[name]}" defer></script>`)
+		.map((name) => `\n\t\t<script src="${assets[name]}" ${name.endsWith(".mjs") ? 'type="module"' : "defer"}></script>`)
 		.join("");
 	return `<!doctype html>
 <html lang="en">
@@ -235,6 +237,18 @@ export function homePage({ assets, body }) {
 		bodyClass: "home-page",
 		body,
 		scripts: ["home.js"],
+	});
+}
+
+export function playgroundPage({ assets, body }) {
+	return shell({
+		title: "Wyst playground",
+		description: "Edit and run small Wyst functions in your browser. Explore integer arithmetic, bit masks and index bounds.",
+		url: "/playground/",
+		assets,
+		bodyClass: "play-page",
+		body,
+		scripts: ["playground.mjs"],
 	});
 }
 

@@ -9,6 +9,8 @@ There is no public download of `wync`. Its source is in the private
 `wystlang/wyst` repository. The public [website repository](https://github.com/wystlang/wyst.dev)
 contains the site, documentation, and examples.
 
+- Edit and run small functions in the [playground](/playground/).
+  It uses a browser interpreter for a subset of Wyst.
 - Read [Hello, world!](/docs/hello-world/#how-it-works) and inspect the
   [machine code](/docs/code-generation/#an-example) without installing anything.
 - With access to `wystlang/wyst`, you can [build wync](/docs/installation/)
@@ -18,7 +20,7 @@ contains the site, documentation, and examples.
 
 `wync build` writes an [AArch64 ELF executable](/docs/elf-output/).
 With `--raw`, it writes a [raw image](/docs/elf-output/#raw-image).
-Vale, an operating system written in Wyst, runs on QEMU `virt` and on
+[Vale](/docs/vale/), an operating system written in Wyst, runs on QEMU `virt` and on
 a Mac Studio with the M1 Ultra.
 
 ## Feature support

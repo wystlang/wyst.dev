@@ -1,0 +1,53 @@
+{
+	"hello.wyst": {
+		"assembly": [
+			"4008006c:  mov   x11, #0x9000000",
+			"40080070:  str   wzr, [x11, #0x30]",
+			"40080074:  ldr   w9, [x11, #0x18]",
+			"40080078:  tbnz  w9, #0x3, 0x40080074",
+			"4008007c:  str   wzr, [x11, #0x2c]",
+			"40080080:  mov   x9, #0xd",
+			"40080084:  str   w9, [x11, #0x24]",
+			"40080088:  mov   x9, #0x1",
+			"4008008c:  str   w9, [x11, #0x28]",
+			"40080090:  mov   x9, #0x70",
+			"40080094:  str   w9, [x11, #0x2c]",
+			"40080098:  mov   x9, #0x101",
+			"4008009c:  str   w9, [x11, #0x30]",
+			"400800a0:  ret"
+		],
+		"diagnostic": "hello.wyst:53:28: error: 65536 does not fit in u16"
+	},
+	"uart.wyst": {
+		"assembly": [
+			"400800f8:  mov   x11, #0x9000000",
+			"400800fc:  ldr   w9, [x11, #0x18]",
+			"40080100:  tbz   w9, #0x5, 0x4008010c",
+			"40080104:  mov   x0, #0x0",
+			"40080108:  ret",
+			"4008010c:  str   w0, [x11]",
+			"40080110:  mov   x0, #0x1",
+			"40080114:  ret"
+		],
+		"diagnostic": "uart.wyst:17:11: error: register `FR` is readonly"
+	},
+	"hex.wyst": {
+		"assembly": [
+			"400800d4:  and   x11, x0, #0xf",
+			"400800d8:  adrp  x9, 0x40080000",
+			"400800dc:  add   x9, x9, #0x120",
+			"400800e0:  add   x9, x9, x11",
+			"400800e4:  ldrb  w0, [x9, #0x8]",
+			"400800e8:  ret"
+		],
+		"diagnostic": "hex.wyst:7:23: error: the index must be less than 16, but the checker proved no tighter bound than index <= 16"
+	},
+	"bits.wyst": {
+		"assembly": [
+			"400800ec:  rev   w11, w0",
+			"400800f0:  ubfx  x0, x11, #0, #32",
+			"400800f4:  ret"
+		],
+		"diagnostic": "bits.wyst:5:5: error: unknown instruction or illegal operands for `rev`"
+	}
+}

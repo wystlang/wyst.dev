@@ -123,7 +123,7 @@ change before it enters:
 
 ## How Wyst grows
 
-Vale is an ARM64 operating system written in Wyst. Its kernel, drivers,
+[Vale](/docs/vale/) is an ARM64 operating system written in Wyst. Its kernel, drivers,
 network stack, and web engine guide the design of the language. A new
 feature must meet a current or planned need in Vale.
 

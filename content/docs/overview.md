@@ -8,7 +8,7 @@ source and a layout file. It writes an AArch64 ELF executable or a
 [raw image](/docs/elf-output/#raw-image).
 
 The [Hello, world!](/docs/hello-world/) example runs on the QEMU `virt`
-board. Vale, an operating system written in Wyst, runs on both QEMU
+board. [Vale](/docs/vale/), an operating system written in Wyst, runs on both QEMU
 `virt` and a Mac Studio with the M1 Ultra.
 
 ## A first look

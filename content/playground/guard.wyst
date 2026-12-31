@@ -1,0 +1,6 @@
+fn in_range(value: i16, limit: i16) -> bool {
+  if value < 0 {
+    return false
+  }
+  return value < limit
+}
