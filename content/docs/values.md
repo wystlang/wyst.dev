@@ -368,8 +368,8 @@ fn name_bytes(dark: bool) -> @[]u8 {
 `len`, `@s[i]`, and `@s[x ..]` also take a string literal and a `string`
 constant, which is its literal. Its bytes are an array of as many bytes, so `len("text")` is the constant 4, also in a
 module constant and in `static_assert`, and the compiler proves an index
-and a slice of a literal as for an array. Equal literals share one copy
-in `.rodata`:
+and a slice of a literal as for an array. Equal literals in one section
+share one copy:
 
 ```wyst
 const prefix_length: u64 = len("tls13 ")

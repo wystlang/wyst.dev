@@ -61,7 +61,7 @@ a string literal, a `string` constant, or the bytes of a file, as
 [Files of data](#files-of-data) gives, and each use of its name is a use
 of the literal, so `len(name)` is a constant, and the compiler proves
 `@name[i]` as for the literal. A `string` constant that only `len` takes
-is not in `.rodata`, as a literal that only `len` takes is not:
+is not in the image, as a literal that only `len` takes is not:
 
 ```wyst
 const longest: string = "transfer-encoding"
@@ -158,7 +158,8 @@ An array literal has no type of its own, so it is only the value of a
 constant table, where the table needs its type, of `store` at an array,
 as [load and store](/docs/addresses/#load-and-store) gives, and of an
 array field in a [literal of `store`](/docs/structs/#struct-literals). A table is in the
-section `.rodata`, after the strings. A table with a value has at most
+section `.rodata`, or in [`.rodata_el0`](/docs/layout-files/#constants-of-el0)
+for the code of `.el0`, after the strings. A table with a value has at most
 65536 bytes now, and a table of a file, as [Files of data](#files-of-data)
 gives, has no such limit:
 
