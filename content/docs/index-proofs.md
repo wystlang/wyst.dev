@@ -722,6 +722,31 @@ fn third(bytes: @[]u8) -> u8 {
 A function that calls itself, also through other functions, and
 `return v else { ... }` give the length the lowest value 0.
 
+### Bounds after a successful call
+
+A call that gives `.Some` can prove a bound on an unsigned argument.
+The checker takes the largest of the bounds at all returns that can
+give `.Some`. After `?` or an `else` block, the bound holds for the local
+that the call took, until an assignment to it. A new load can give
+another value.
+
+Here each group has three slots. The test proves that the group is at
+most 3, so the index is less than `(3 + 1) * 3`. This rule needs a
+positive constant divisor and a product that fits in a `u64`.
+
+```wyst
+fn group(i: u64) -> Option<u64> {
+  const g = i / 3
+  if g >= 4 { return .None }
+  return .Some(g)
+}
+
+fn mark(slots: @var [12]u64, i: u64) {
+  const g = group(i) else { return }
+  store(@slots[i], g)
+}
+```
+
 ## Local variables
 
 A [local array](/docs/constants-and-variables/#local-arrays) `a` of type
