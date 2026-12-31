@@ -722,6 +722,32 @@ fn third(bytes: @[]u8) -> u8 {
 A function that calls itself, also through other functions, and
 `return v else { ... }` give the length the lowest value 0.
 
+### Bounds after a successful call
+
+A call that gives `.Some` can prove a bound on an unsigned argument.
+The checker takes the largest of the bounds at all returns that can
+give `.Some`. After `?` or an `else` block, the bound holds for the local
+that the call took, until an assignment to it. A new load can give
+another value.
+
+Here each group has three slots. The test proves that the group is at
+most 3, so the index is less than `(3 + 1) * 3`. This rule needs a
+positive constant divisor and a product that fits in a `u64`.
+
+```wyst
+fn group(i: u64) -> Option<u64> {
+  const g = i / 3
+  if g >= 4 { return .None }
+
+  return .Some(g)
+}
+
+fn mark(slots: @var [12]u64, i: u64) {
+  const g = group(i) else { return }
+  store(@slots[i], g)
+}
+```
+
 ## Local variables
 
 A [local array](/docs/constants-and-variables/#local-arrays) `a` of type
@@ -769,7 +795,7 @@ fn mark(table: @var [8]u64, start: u64) {
 main.wyst:4:5: error: the checker cannot prove that this value is less than 8 (the index must be less than 8, but the checker proved no tighter bound than the type allows)
 ```
 
-After an `if` or a `match`, the `var` has no bound from before the
+After an `if` or a `match`, an integer `var` has no bound from before the
 statement when a path through one of its blocks assigns the `var` and
 comes to the end of the statement. A path that assigns the `var` and
 then returns, breaks, or goes to the next pass does not come to the
@@ -933,6 +959,27 @@ In the same way, after `if end > len(s) { trap() }`, the variable of
 bounds of its value, and the length of a slice local keeps the bounds of
 the length of its value. Thus after `const head = @s[..< end]`,
 `len(head)` is at most `len(s)`, and `i < len(head)` also proves `@s[i]`.
+
+When `a` and `b` have equal lengths, `@a[n ..]` and `@b[n ..]` also
+have equal lengths for the same start. Use the same constant or the
+same local without an assignment between the two uses. Two views
+that divide or multiply equal lengths by the same number also have
+equal lengths. Here both views drop the last byte if it has no pair.
+
+```wyst
+fn pairs(a: @[]u8, b: @var []u8, n: u64) {
+  if len(a) != len(b) || n > len(a) { return }
+
+  const source: @[]u16 = bitcast(@a[n ..])
+  const target: @var []u16 = bitcast(@b[n ..])
+
+  for i in 0 ..< len(source) {
+    store(@target[i], load(@source[i]))
+  }
+}
+```
+
+Two cursors can also [advance together](/docs/addresses/#slices).
 
 A copy of a slice is another slice. For `const other = bytes`,
 `i < len(bytes)` does not prove `@other[i]`:
