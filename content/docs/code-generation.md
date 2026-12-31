@@ -47,6 +47,7 @@ fn init() {
 40080098: d2802029  mov   x9, #0x101
 4008009c: b9003169  str   w9, [x11, #0x30]
 400800a0: d65f03c0  ret
+400800a4: d50330ff  sb
 ```
 
 - The UART base goes in `x11` one time, because the function uses it more
@@ -57,7 +58,8 @@ fn init() {
 - The compiler computes the value of each write from its fields:
   `FEN = true, WLEN = 3` is `0x70`.
 - `init` makes no call and has no home in `x19` to `x28` or on the stack,
-  so it has no prologue. Its epilogue is `ret`.
+  so it has no prologue. Its epilogue is `ret` and [its
+  `sb`](#the-word-after-ret-and-eret).
 
 ## Registers
 
@@ -129,21 +131,22 @@ fn chain(a: u64, b: u64) -> u64 {
 40080028: a9bf53f3  stp   x19, x20, [sp, #-16]!
 4008002c: a9bf7ff5  stp   x21, xzr, [sp, #-16]!
 40080030: aa0103f5  mov   x21, x1
-40080034: 9400000f  bl    0x40080070
+40080034: 94000010  bl    0x40080074
 40080038: aa0003f3  mov   x19, x0
 4008003c: aa1503e0  mov   x0, x21
-40080040: 9400000c  bl    0x40080070
+40080040: 9400000d  bl    0x40080074
 40080044: 8b130014  add   x20, x0, x19
 40080048: aa1403e0  mov   x0, x20
-4008004c: 94000009  bl    0x40080070
+4008004c: 9400000a  bl    0x40080074
 40080050: aa0003f3  mov   x19, x0
-40080054: 94000007  bl    0x40080070
+40080054: 94000008  bl    0x40080074
 40080058: 8b14000b  add   x11, x0, x20
 4008005c: 9b0b7d60  mul   x0, x11, x11
 40080060: a8c17ff5  ldp   x21, xzr, [sp], #16
 40080064: a8c153f3  ldp   x19, x20, [sp], #16
 40080068: a8c17bfd  ldp   x29, x30, [sp], #16
 4008006c: d65f03c0  ret
+40080070: d50330ff  sb
 ```
 
 `first` is in `x19` and `second` in `x20`. No statement after the second
@@ -198,11 +201,12 @@ fn least(a: u64, b: u64) -> u64 {
 ```
 
 ```text
-40080108: eb01001f  cmp   x0, x1
-4008010c: 54000042  b.hs  0x40080114
-40080110: 14000002  b     0x40080118
-40080114: aa0103e0  mov   x0, x1
-40080118: d65f03c0  ret
+40080020: eb01001f  cmp   x0, x1
+40080024: 54000042  b.hs  0x4008002c
+40080028: 14000002  b     0x40080030
+4008002c: aa0103e0  mov   x0, x1
+40080030: d65f03c0  ret
+40080034: d50330ff  sb
 ```
 
 `a` stays in `x0`, so the first block needs no move, and the move of `b`
@@ -239,23 +243,25 @@ fn twice(a: u64, b: u64) {
 once:
 4008002c: a9bf7bfd  stp   x29, x30, [sp, #-16]!
 40080030: 910003fd  mov   x29, sp
-40080034: 9400000f  bl    0x40080070
+40080034: 94000011  bl    0x40080078
 40080038: a8c17bfd  ldp   x29, x30, [sp], #16
 4008003c: d65f03c0  ret
+40080040: d50330ff  sb
 
 twice:
-40080040: a9bf7bfd  stp   x29, x30, [sp, #-16]!
-40080044: 910003fd  mov   x29, sp
-40080048: a9bf53f3  stp   x19, x20, [sp, #-16]!
-4008004c: aa0003f3  mov   x19, x0
-40080050: aa0103f4  mov   x20, x1
-40080054: 94000007  bl    0x40080070
-40080058: aa1403e0  mov   x0, x20
-4008005c: aa1303e1  mov   x1, x19
-40080060: 94000004  bl    0x40080070
-40080064: a8c153f3  ldp   x19, x20, [sp], #16
-40080068: a8c17bfd  ldp   x29, x30, [sp], #16
-4008006c: d65f03c0  ret
+40080044: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080048: 910003fd  mov   x29, sp
+4008004c: a9bf53f3  stp   x19, x20, [sp, #-16]!
+40080050: aa0003f3  mov   x19, x0
+40080054: aa0103f4  mov   x20, x1
+40080058: 94000008  bl    0x40080078
+4008005c: aa1403e0  mov   x0, x20
+40080060: aa1303e1  mov   x1, x19
+40080064: 94000005  bl    0x40080078
+40080068: a8c153f3  ldp   x19, x20, [sp], #16
+4008006c: a8c17bfd  ldp   x29, x30, [sp], #16
+40080070: d65f03c0  ret
+40080074: d50330ff  sb
 ```
 
 `once` reads no parameter after its `bl`, and `add` takes each one in its
@@ -319,28 +325,31 @@ typed:
 40080038: a9bf7bfd  stp   x29, x30, [sp, #-16]!
 4008003c: 910003fd  mov   x29, sp
 40080040: d3407c00  ubfx  x0, x0, #0, #32
-40080044: 9400000d  bl    0x40080078
+40080044: 9400000f  bl    0x40080080
 40080048: a8c17bfd  ldp   x29, x30, [sp], #16
 4008004c: d65f03c0  ret
+40080050: d50330ff  sb
 
 kept:
-40080050: a9bf7bfd  stp   x29, x30, [sp, #-16]!
-40080054: 910003fd  mov   x29, sp
-40080058: a9bf7ff3  stp   x19, xzr, [sp, #-16]!
-4008005c: aa0003f3  mov   x19, x0
-40080060: d2800020  mov   x0, #0x1
-40080064: 94000005  bl    0x40080078
-40080068: aa1303e0  mov   x0, x19
-4008006c: a8c17ff3  ldp   x19, xzr, [sp], #16
-40080070: a8c17bfd  ldp   x29, x30, [sp], #16
-40080074: d65f03c0  ret
+40080054: a9bf7bfd  stp   x29, x30, [sp, #-16]!
+40080058: 910003fd  mov   x29, sp
+4008005c: a9bf7ff3  stp   x19, xzr, [sp, #-16]!
+40080060: aa0003f3  mov   x19, x0
+40080064: d2800020  mov   x0, #0x1
+40080068: 94000006  bl    0x40080080
+4008006c: aa1303e0  mov   x0, x19
+40080070: a8c17ff3  ldp   x19, xzr, [sp], #16
+40080074: a8c17bfd  ldp   x29, x30, [sp], #16
+40080078: d65f03c0  ret
+4008007c: d50330ff  sb
 
 largest:
-40080090: d4000021  svc   #0x1
-40080094: b5000040  cbnz  x0, 0x4008009c
-40080098: d4200000  brk   #0
-4008009c: aa0103e0  mov   x0, x1
-400800a0: d65f03c0  ret
+4008009c: d4000021  svc   #0x1
+400800a0: b5000040  cbnz  x0, 0x400800a8
+400800a4: d4200000  brk   #0
+400800a8: aa0103e0  mov   x0, x1
+400800ac: d65f03c0  ret
+400800b0: d50330ff  sb
 ```
 
 In `typed`, `size` is in `x0` with `whole`, so the `ubfx` reads `x0`.
@@ -396,17 +405,19 @@ each 16 bytes, or with the code of a `store` of `[]` for an array that ends
 more than 512 bytes after `sp`. The address of an array is `sp` plus an
 offset, and a load or a store at a constant offset has `sp` as its base. A
 `sub` holds at most 4095, so a slot area larger than 4095 bytes is an error.
-The epilogue restores the pairs and ends with `ret`. Only a frame with a slot
-area first moves `sp` back to the last pair.
+The epilogue restores the pairs and ends with `ret` and [its
+`sb`](#the-word-after-ret-and-eret). Only a frame with a slot area first moves
+`sp` back to the last pair.
 
 Two kinds of function save no registers:
 
 - A function that returns `never`. Control does not come back to its
   caller. Its prologue is only the `sub`.
 - A function without a `bl`, without homes in `x19` to `x28` or on the
-  stack, and without a local array. It has no prologue, and its epilogue is `ret`. A parameter in its
-  argument register is no such home, so a function whose `svc` comes after
-  its last read of a parameter can save no register.
+  stack, and without a local array. It has no prologue, and its epilogue is
+  `ret` and `sb`. A parameter in its argument register is no such home, so a
+  function whose `svc` comes after its last read of a parameter can save no
+  register.
 
 An inline function runs in the frame of its caller. A parameter takes
 the home of an argument that is a local, because no code changes a
@@ -607,6 +618,7 @@ fn mix(seed: u64, count: u64) -> u64 {
 40080060: 9bca7c00  umulh x0, x0, x10
 40080064: d344fc00  lsr   x0, x0, #4
 40080068: d65f03c0  ret
+4008006c: d50330ff  sb
 ```
 
 `prime` is in `x13`, so a pass of the loop has no `mov` and no `movk`.
@@ -704,7 +716,7 @@ EL0 selects values that come to the code at EL1. Thus each function outside
   code reads, as in a `match` with only `_`, needs none.
 - **A mask at the offset of a loop** that copies or clears a large array.
 - **An `sb` after each `brk`:** `sb` is the speculation barrier, and it ends
-  the path, as after [an `eret`](#the-word-after-eret).
+  the path, as after [a `ret`](#the-word-after-ret-and-eret).
 
 The [proof](/docs/index-proofs/) stays necessary, so only a path that the CPU
 predicted wrong gives another value.
@@ -782,19 +794,20 @@ slot:  and   x9, x1, #0xf
        ldr   x0, [x0, x9, lsl #3]
 
 read:
-400800e4: b40000a0  cbz   x0, 0x400800f8
-400800e8: f100041f  cmp   x0, #0x1
-400800ec: 540000c0  b.eq  0x40080104
-400800f0: d4200000  brk   #0
-400800f4: d50330ff  sb
-400800f8: d2800000  mov   x0, #0x0
-400800fc: d2800001  mov   x1, #0x0
-40080100: 14000005  b     0x40080114
-40080104: f100041f  cmp   x0, #0x1
-40080108: 9a9f002b  csel  x11, x1, xzr, eq
-4008010c: f9400161  ldr   x1, [x11]
-40080110: d2800020  mov   x0, #0x1
-40080114: d65f03c0  ret
+400800f0: b40000a0  cbz   x0, 0x40080104
+400800f4: f100041f  cmp   x0, #0x1
+400800f8: 540000c0  b.eq  0x40080110
+400800fc: d4200000  brk   #0
+40080100: d50330ff  sb
+40080104: d2800000  mov   x0, #0x0
+40080108: d2800001  mov   x1, #0x0
+4008010c: 14000005  b     0x40080120
+40080110: f100041f  cmp   x0, #0x1
+40080114: 9a9f002b  csel  x11, x1, xzr, eq
+40080118: f9400161  ldr   x1, [x11]
+4008011c: d2800020  mov   x0, #0x1
+40080120: d65f03c0  ret
+40080124: d50330ff  sb
 ```
 
 The `and` of `slot` is the one of its source, `i & 15`. In `read`, the `.None`
@@ -823,22 +836,23 @@ an earlier mask, and `sum` is a sum with one:
 
 ```text
 masks.wyst:22:34 index masks.word 0x400800a4 and
-masks.wyst:26:42 index masks.byte 0x400800c0 cmp csel
-masks.wyst:30:24 index masks.slot 0x400800d8 held
-masks.wyst:40:18 none masks.read 0x400800f8 mov
-masks.wyst:41:11 value masks.read 0x40080104 cmp csel
+masks.wyst:26:42 index masks.byte 0x400800c4 cmp csel
+masks.wyst:30:24 index masks.slot 0x400800e0 held
+masks.wyst:40:18 none masks.read 0x40080104 mov
+masks.wyst:41:11 value masks.read 0x40080110 cmp csel
 ```
 
-## The word after `eret`
+## The word after `ret` and `eret`
 
-The code of an `eret` line is `eret` and then `sb`, the speculation barrier.
-`eret` always leaves, so no path of the program gets to the `sb`. But a CPU
-also starts instructions before it knows that they run, and drops their
-results when they do not. The architecture lets it start the word after an
-`eret` in this way. Without the `sb`, that word is the code of another path or
-of another function. It starts with the registers that the block loaded for
-the lower exception level, and a load of it can use one of them as an address
-and leave a trace in a cache. For example, `enter` goes to EL0:
+The compiler writes `sb`, the speculation barrier, after each `ret` and after
+each `eret` line. The two always leave, so no path of the program gets to the
+`sb`. But a CPU also starts instructions before it knows that they run, and
+drops their results when they do not. The architecture lets it start the word
+after a `ret` or an `eret` in this way. Without the `sb`, that word is the
+code of another path or of another function. It starts with the registers of
+the function that returns, or with those that the block loaded for the lower
+exception level. A load of it can use one of them as an address and leave a
+trace in a cache. For example, `enter` goes to EL0:
 
 ```wyst
 #[naked]
@@ -874,15 +888,18 @@ word is an undefined instruction, which also never runs.
 A `brk` does not end the path on each core: the architecture forbids a CPU to
 go on after it only from Armv9.4. In a measurement on the M1 Ultra, a load
 after a `brk` on a wrong path ran and left its line in the cache in each of
-4000 passes, on an E core and on a P core. After an `sb`, it ran in none.
+4000 passes, on an E core and on a P core. After an `sb`, it ran in none. A
+load directly after a `ret` also ran in none. So the `sb` there is for what the
+architecture permits, and not for a known defect of this CPU.
+
+No code has a `br` or a `blr`, the other branches to an address in a register:
+the compiler writes none, and no line of an `asm` block can be one.
 
 The compiler writes no such word after these ends of a path:
 
 - **`b` and `bl`:** a loop with no end ends in `b`, and a call of a function
   that returns `never` is a `b` or a `bl`. Arm asks for no word after a branch
   to a fixed address.
-- **`ret`:** the architecture lets a CPU start the word after it. The M1 Ultra
-  did not in the same measurement.
 - **`trap()`** in a function with no [masks](#masks), which is only `brk`: a
   wrong path can go on after it, with the values of the test that failed. In a
   function with masks, `trap()` has its `sb`.

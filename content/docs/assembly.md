@@ -638,6 +638,7 @@ fn fill(start: u64, end: u64, value: u64) {
 4008003c: eb01017f  cmp   x11, x1
 40080040: 54ffffa3  b.lo  0x40080034
 40080044: d65f03c0  ret
+40080048: d50330ff  sb
 ```
 
 Each pass of the loop is its `stp`, the `add` of `at`, and the test, with
@@ -708,6 +709,7 @@ fn least(a: u64, b: u64) -> u64 {
 40080020: eb01001f  cmp   x0, x1
 40080024: 9a813000  csel  x0, x0, x1, lo
 40080028: d65f03c0  ret
+4008002c: d50330ff  sb
 ```
 
 When the block starts, the code before the block, the code of an input,
@@ -840,8 +842,8 @@ fn resume() -> never {
 
 The compiler writes one word after the `eret`, `sb`, which stops a CPU that
 goes on there on a wrong path, as [Code
-generation](/docs/code-generation/#the-word-after-eret) gives. It is the one
-word that the compiler adds to the lines of a block.
+generation](/docs/code-generation/#the-word-after-ret-and-eret) gives. It is
+the one word that the compiler adds to the lines of a block.
 
 ## Physical registers
 
