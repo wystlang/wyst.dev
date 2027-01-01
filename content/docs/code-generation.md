@@ -917,9 +917,7 @@ of each [function symbol](/docs/layout-files/#function-symbols) of the
 layout in file order, then the other functions breadth first. Each
 function adds its new callees and the new functions that it takes with
 `@` to the end of the order, in the order of their first use. Each
-function starts at the end of the one before it, or with
-[`functions align`](/docs/layout-files/#function-alignment) at the next
-multiple of that alignment, with words of 0 between the two. A function
+function starts at the end of the one before it. A function
 that the entry, the vector tables, and the function symbols of the layout
 do not reach gets no code. [`.rodata_el0`](/docs/layout-files/#constants-of-el0)
 holds only the strings and the constant tables whose address the code of
