@@ -85,7 +85,8 @@ and the layout names it.
 | Section | Holds | Rule |
 | --- | --- | --- |
 | `.text` | Functions | A `code` section. |
-| `.rodata` | The strings and the constant tables that the code uses, and each string that such a table holds, each string its `u64` length and then its bytes | A `rodata` section, with an alignment of at least 8 when it holds a string, and at least the alignment of each table in it. |
+| `.rodata` | The strings and the constant tables that the code outside `.el0` uses, and each string that such a table holds, each string its `u64` length and then its bytes | A `rodata` section, with an alignment of at least 8 when it holds a string, and at least the alignment of each table in it. |
+| `.rodata_el0` | The same for the code of `.el0`, as [Constants of EL0](#constants-of-el0) gives | As for `.rodata`. |
 | `.data` | Module variables | A `data` section, with an alignment of at least the largest variable. |
 | `.vectors` | The exception vector table of EL1 | A `code` section, with an alignment of at least 0x800. |
 | `.vectors_el2` | The exception vector table of EL2 | A `code` section, with an alignment of at least 0x800. |
@@ -247,6 +248,98 @@ main.wyst:9:8: error: `main._start` of `.text` calls `drivers.serial.uart.start`
 `@f` is not a call, so code of EL1 starts a thread at a function of
 `.el0` with `@f`, as `_start` does above. A layout without a section
 `.el0` has no such boundary.
+
+## Constants of EL0
+
+The strings and the constant tables that the code of `.el0` uses go in
+`.rodata_el0`, and those of all other code go in `.rodata`. Thus the page
+tables of a kernel can keep the constants of EL1 from EL0, and EL1 needs no
+page that EL0 can read. Then EL1 can run with PSTATE.PAN 1, where each load
+and store of EL1 at such a page is a fault. Two modules use one table:
+
+```wyst tables/scales.wyst
+pub const powers: [3]u64 = [1, 10, 100]
+```
+
+```wyst drivers/timer.wyst
+import tables.scales
+
+pub fn start() -> never {
+  if load(@scales.powers[2]) != 100 {
+    trap()
+  }
+
+  for {}
+}
+```
+
+With this layout:
+
+```layout check
+entry main._start at 0x4008_0000
+region ram: readwrite at 0x4008_0000 size 0x0002_0000
+section .text:       code   in ram align 0x4000
+section .el0:        code   in ram after .text align 0x4000
+section .rodata:     rodata in ram after .el0 align 0x4000
+section .rodata_el0: rodata in ram after .rodata align 0x4000
+functions drivers in .el0
+symbol __timer: u64 = @drivers.timer.start
+```
+
+the table `powers` is in both sections, because `_start` also uses it:
+
+```wyst
+import tables.scales
+
+#[naked]
+pub fn _start() -> never {
+  asm(entry in x0 = __timer, power in x1 = load(@scales.powers[1])) -> never {
+    msr elr_el1, x0
+    eret
+  }
+}
+```
+
+- The section of the code decides, not the module of the constant. No call
+  crosses the boundary of `.el0`, so the code of each function is of one
+  level.
+- A constant that the code of both uses is in both sections. The code of one
+  section always gets the same address, so only an address of a table that
+  goes from one level to the other can differ from `@table` there. The table
+  has two local ELF symbols with its name.
+- A string that a table holds is in the section of that table.
+
+When the code of `.el0` uses a constant and the layout has no `.rodata_el0`,
+the build fails, because EL0 would fault at the first read in `.rodata`. With
+this layout:
+
+```layout check
+entry main._start at 0x4008_0000
+region ram: readwrite at 0x4008_0000 size 0x0002_0000
+section .text:   code   in ram align 0x4000
+section .el0:    code   in ram after .text align 0x4000
+section .rodata: rodata in ram after .el0 align 0x4000
+functions drivers in .el0
+symbol __timer: u64 = @drivers.timer.start
+```
+
+the build of the same program fails:
+
+```wyst fails
+import tables.scales
+
+#[naked]
+pub fn _start() -> never {
+  asm(entry in x0 = __timer, power in x1 = load(@scales.powers[1])) -> never {
+    msr elr_el1, x0
+    eret
+  }
+}
+```
+
+```text
+check.layout:1:1: error: the layout has no `.rodata_el0` section
+```
 
 ## Function symbols
 

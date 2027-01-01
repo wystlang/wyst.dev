@@ -559,7 +559,7 @@ The `ldr` puts the argument of `kept` directly in `x1`.
 | A loop over elements | A range loop over an index with no name, from 0 to the length of the slice or the count of the array. The address, the index, and the end of a slice are in homes, and the count of an array is a constant end, as for a range loop. Each pass starts with the load of the element: one load at the address and the index, which the load shifts for an element of 2, 4, or 8 bytes. An address of an array that the code computes only from constants, constant tables, layout symbols, parameters, and `const` locals, with no division or remainder, which takes many cycles, has no home: each pass computes it, as for `load(@a[i])`. Each other address of an array goes to a home one time, before the first pass. |
 | `const x = f() else { trap() }` | The call, then `cbnz x0`. `else { break }` and `else { continue }` are one `cbz x0` to the target of the jump. |
 | `trap()` | `brk #0`, and in a function with [masks](#masks) also the `sb` after it. |
-| A string, a function address, or a section symbol | `adrp` and `add`. A `string` value is the address of the `u64` length of the string, which its bytes follow, so it is one register. `len(s)` is one `ldr` from the value of `s`, and `@s[i]` adds `i + 8` to it. A slice of a string takes two registers: `@s[x ..< y]` is the value of `s` plus `x + 8`, and `y - x`. `.rodata` keeps one copy of equal string literals. `len` of a literal is a constant, with no `ldr`, and `@"text"[x ..]` is the address of the literal plus 8, then plus `x`, and the constant 4 less `x`. |
+| A string, a function address, or a section symbol | `adrp` and `add`. A `string` value is the address of the `u64` length of the string, which its bytes follow, so it is one register. `len(s)` is one `ldr` from the value of `s`, and `@s[i]` adds `i + 8` to it. A slice of a string takes two registers: `@s[x ..< y]` is the value of `s` plus `x + 8`, and `y - x`. Each section of constants keeps one copy of equal string literals. `len` of a literal is a constant, with no `ldr`, and `@"text"[x ..]` is the address of the literal plus 8, then plus `x`, and the constant 4 less `x`. |
 | A module variable | `adrp` and one load or store. A variable of an `Option` other than an `Option` of an address is two words, the tag and the value: a read loads the tag where the code tests it and the value where the code reads it, `.Some(v)` stores the value and then 1 in the tag, and `.None` stores 0 in each. |
 | `v += x`, `v -= x` | `adrp` and one load, `add` or `sub` (and a `ubfx` for a type below 64 bits, when the result can have a set bit above the type), then `adrp` and one store. |
 
@@ -919,9 +919,10 @@ function adds its new callees and the new functions that it takes with
 `@` to the end of the order, in the order of their first use. Each
 function starts at the end of the one before it. A function
 that the entry, the vector tables, and the function symbols of the layout
-do not reach gets no code. `.rodata` holds only the strings and the
-constant tables whose address the code of the reached functions takes,
-and each string that such a table holds. The strings come first, and
+do not reach gets no code. [`.rodata_el0`](/docs/layout-files/#constants-of-el0)
+holds only the strings and the constant tables whose address the code of
+`.el0` takes, and `.rodata` only those of the other reached functions,
+each with each string that such a table holds. The strings come first, and
 then the tables, each in the order that the checker reads them. A table
 that the code of the reached functions does not use has no ELF symbol.
 The linker then writes the branch offsets and the addresses. The ELF
